@@ -66,11 +66,11 @@ export function usePersistence() {
   function loadStageCompletion(userName: string, stageId: string): CompletionData {
     const key = userCompletionKey(userName, stageId)
     const saved = localStorage.getItem(key)
-    if (!saved) return { completed: false, lessons: [], zones: {} }
+    if (!saved) return { completed: false, lessons: [] }
     try {
       return JSON.parse(saved)
     } catch {
-      return { completed: false, lessons: [], zones: {} }
+      return { completed: false, lessons: [] }
     }
   }
 

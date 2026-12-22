@@ -5,7 +5,7 @@
       <div class="name-header">
         <span class="name-logo" aria-hidden="true">⌨️</span>
         <h1 class="name-title">{{ t('הקלדה עברית') }}</h1>
-        <p class="name-subtitle">{{ t('חויית למידה בוגרת ומהנה') }}</p>
+        <p class="name-subtitle">{{ t('חוויית למידה בוגרת ומהנה') }}</p>
       </div>
 
       <div class="name-divider" />

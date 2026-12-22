@@ -21,7 +21,12 @@
         </div>
       </div>
       <div v-if="data.hasAyinCheck && (data.ayinAccuracy ?? 100) < 80" class="ayin-feedback">
-        {{ t('הזרת הימנית (ע) מתחת ל-80% — שקול לחזור על שיעור ע לפני שממשיך.') }}
+        {{ t('אצבע המורה השמאלית (ע) מתחת ל-80% — שקול לחזור על שיעור ע לפני שתמשיך.') }}
+      </div>
+      <div v-if="data.missedLetters?.length" class="missed-letters">
+        <span>{{ t('טעית באותיות:') }}</span>
+        <span class="missed-chars" dir="rtl">{{ data.missedLetters.join(' ') }}</span>
+        <button class="missed-practice" @click="$emit('practice', data.missedLetters)">{{ t('תרגל אותן') }}</button>
       </div>
       <div class="summary-actions">
         <button class="summary-btn secondary" @click="$emit('stay')">{{ stayLabel ?? t('חזור על השיעור') }}</button>
@@ -48,13 +53,33 @@ defineProps<{
     ayinAccuracy: number | null
     timeUsedMs: number
     hasAyinCheck: boolean
+    missedLetters?: string[]
   }
 }>()
 
-defineEmits<{ stay: []; advance: [] }>()
+defineEmits<{ stay: []; advance: []; practice: [letters: string[]] }>()
 </script>
 
 <style scoped>
+.missed-letters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: clamp(11px, 1.6vw, 13px);
+  color: var(--text-secondary);
+}
+.missed-chars { font-size: 17px; font-weight: 700; color: var(--warning-color); letter-spacing: 0.1em; }
+.missed-practice {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
 .summary-overlay {
   position: fixed;
   inset: 0;

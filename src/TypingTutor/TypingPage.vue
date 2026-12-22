@@ -2,6 +2,9 @@
   <div class="typing-card">
 
     <!-- ── Unsupported keyboard layout warning ── -->
+    <div v-if="needsFix && !inputWarning" class="warning-popup">
+      {{ t('יש טעויות בטקסט — תקן אותן עם Backspace כדי להמשיך') }}
+    </div>
     <div v-if="inputWarning" class="warning-popup">
       ⚠️ {{ t(inputWarning) }}
     </div>
@@ -27,10 +30,20 @@
     <LessonSummaryOverlay
       v-if="showSummary && summaryData"
       :title="summaryTitle"
-      :advance-label="canGoNext ? t('שיעור הבא') : canGoNextStage ? t('שלב הבא') : t('סיום')"
+      :advance-label="isPractice ? t('חזרה לשיעור') : canGoNext ? t('שיעור הבא') : canGoNextStage ? t('שלב הבא') : t('סיום')"
       :data="summaryData"
       @stay="dismissSummaryAndStay"
       @advance="dismissSummaryAndAdvance"
+      @practice="practiceMistakes"
+    />
+
+    <!-- ── My progress: completed lessons and most-missed letters (#451) ── -->
+    <ProgressPanel
+      v-if="showProgress"
+      :weak-letters="topWeakLetters"
+      :rows="progressRows"
+      @close="showProgress = false"
+      @practice="showProgress = false; practiceMistakes()"
     />
 
     <!-- ── Redo lesson prompt (reuses summary overlay, no confetti) ── -->
@@ -63,6 +76,7 @@
       @show-intro="emit('show-intro')"
       @new-user="emit('new-user')"
       @reset-all="handleResetLesson"
+      @show-progress="showProgress = true"
     />
 
     <!-- ── Main content ── -->
@@ -187,6 +201,7 @@ import RecallPanel from './RecallPanel.vue'
 import FreeTypingPanel from './FreeTypingPanel.vue'
 import LessonInfoCard from './LessonInfoCard.vue'
 import StageIntroOverlay from './StageIntroOverlay.vue'
+import ProgressPanel from './ProgressPanel.vue'
 import { useTyping, getZoneName } from './UseTyping'
 import { useUserProfile } from '../composables/useUserProfile'
 import { useUiLanguage } from '../composables/useUiLanguage'
@@ -206,6 +221,7 @@ function curriculumText(key: string, source: string): string {
 
 function lessonText(field: 'title' | 'text' | 'guidance', source: string): string {
   const lessonId = currentLesson.value.lesson_id
+  if (lessonId === 'practice') return t(source)
   return lessonId
     ? curriculumText(`curriculum.${lessonId}.${field}`, source)
     : source
@@ -232,7 +248,31 @@ const {
   restartLesson, dismissExpired, continueAfterExpiration,
   onInput, onKeyDown, onKeyUp,
   clearAllProgressAndSession, currentTarget, jumpToZone,
+  practiceMistakes, isPractice, topWeakLetters, getLessonStats, needsFix,
 } = useTyping({ title: '', text: '' }, userName)
+
+// ── My progress panel (#451) ────────────────────────────────────────────────
+const showProgress = ref(false)
+const progressRows = computed(() => {
+  if (!showProgress.value) return []
+  const rows = []
+  for (const [si, stage] of allStages.value.entries()) {
+    for (const [li, lesson] of stage.lessons.entries()) {
+      const id = lesson.lesson_id ?? lesson.title
+      const stats = getLessonStats(id)
+      if (!stats) continue
+      rows.push({
+        id,
+        label: `${si + 1}:${li + 1}`,
+        title: lesson.lesson_id
+          ? curriculumText(`curriculum.${lesson.lesson_id}.title`, lesson.title)
+          : lesson.title,
+        accuracy: stats.accuracy, wpm: stats.wpm, timeUsedMs: stats.timeUsedMs,
+      })
+    }
+  }
+  return rows
+})
 
 function showRecallPanel() {
   // return to the recall view so the user can re-read the text

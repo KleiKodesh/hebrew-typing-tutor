@@ -51,7 +51,20 @@ export function useZoneProgress(
 
   const isZoneDone = computed(() => {
     const t = currentTarget.value
-    return t.length > 0 && typed.value.length >= t.length
+    // Copy mode shows each mistake, so it is done only when the text is typed
+    // correctly (mistakes fixed with Backspace). Recall and free modes hide
+    // or don't mark mistakes, so they finish on length.
+    if (t.length === 0) return false
+    return exerciseMode.value === 'copy'
+      ? typed.value === t
+      : typed.value.length >= t.length
+  })
+
+  /** Copy mode: the whole text is typed but has mistakes left to fix. */
+  const needsFix = computed(() => {
+    const t = currentTarget.value
+    return exerciseMode.value === 'copy' && t.length > 0 &&
+      typed.value.length >= t.length && typed.value !== t
   })
 
   const isComplete = computed(
@@ -110,6 +123,7 @@ export function useZoneProgress(
     isLastZone,
     currentTarget,
     isZoneDone,
+    needsFix,
     isComplete,
     recallReady,
     recallHidden,

@@ -1,4 +1,4 @@
-import { ref, onUnmounted } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import type { Ref } from 'vue'
 import type { Lesson, ExerciseMode } from './TypingTypes'
 import { AYIN, HEBREW_KEY_BY_CODE } from '../KeyboardDisplay/HebrewKeyboard'
@@ -25,6 +25,29 @@ export function useTypingInput(
   startSessionTimer: () => void,
 ) {
   const inputWarning = ref('')
+  // Mistake log: each change counts only the characters it added (from the
+  // first position that differs from the previous text), so a mistake is
+  // logged once, wherever the caret was. Sync, so every change is seen.
+  // Wrong-layout characters (Latin / Arabic) are stripped by onInput and
+  // are not letter mistakes.
+  let prevTyped = ''
+  watch(typed, (v) => {
+    // Free typing has no target to compare with.
+    const target = exerciseMode.value === 'free' ? '' : currentTarget.value
+    let p = 0
+    while (p < v.length && p < prevTyped.length && v[p] === prevTyped[p]) p++
+    // Common suffix too, so text after a mid-text insert is not re-counted.
+    let s = 0
+    while (s < v.length - p && s < prevTyped.length - p &&
+      v[v.length - 1 - s] === prevTyped[prevTyped.length - 1 - s]) s++
+    for (let i = p; i < v.length - s; i++) {
+      const expected = target[i], actual = v[i]
+      if (expected === undefined || actual === expected) continue
+      if (/[a-zA-Z\u0600-\u06ff]/.test(actual)) continue
+      weak.value[expected] = (weak.value[expected] ?? 0) + 1
+    }
+    prevTyped = v
+  }, { flush: 'sync' })
 
   let inputWarningTimer: ReturnType<typeof setTimeout> | null = null
   function triggerInputWarning(message: string) {
@@ -115,8 +138,6 @@ export function useTypingInput(
       if (actual === expected) {
         correct++
         if (expected === AYIN) ayinC++
-      } else {
-        weak.value[expected] = (weak.value[expected] ?? 0) + 1
       }
       if (expected === AYIN) ayinT++
     }

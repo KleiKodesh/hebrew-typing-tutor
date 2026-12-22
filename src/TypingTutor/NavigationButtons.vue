@@ -66,6 +66,17 @@
       </button>
       </span>
       <button
+        class="nav-button progress-button"
+        type="button"
+        @click="$emit('show-progress')"
+        :title="t('ההתקדמות שלי')"
+        :aria-label="t('ההתקדמות שלי')"
+      >
+        <svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+          <path d="M4 20V10M10 20V4M16 20V13M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button
         class="nav-button keyboard-toggle"
         type="button"
         @click="toggleKeyboard()"
@@ -129,7 +140,7 @@ defineProps<{
   lessonStageLabel?: string
 }>()
 
-const emit = defineEmits(['prev-stage', 'prev-lesson', 'restart-lesson', 'next-lesson', 'next-stage', 'show-intro', 'new-user', 'reset-all'])
+const emit = defineEmits(['prev-stage', 'prev-lesson', 'restart-lesson', 'next-lesson', 'next-stage', 'show-intro', 'new-user', 'reset-all', 'show-progress'])
 
 function handleReset() {
   emit('reset-all')

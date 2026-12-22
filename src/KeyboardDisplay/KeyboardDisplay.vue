@@ -105,7 +105,9 @@ function normalizeKey(key: string) {
 }
 
 function keyClasses(key: string) {
-  const norm = (v: string) => normalizeKey(v) === normalizeKey(key)
+  // A shifted character (" or :) lights the key that types it.
+  const norm = (v: string) => normalizeKey(v) === normalizeKey(key) ||
+    (v.length === 1 && isDualKey(key) && getShifted(key) === v)
   return {
     held:    norm(props.heldKey),
     next:    norm(props.nextKey),

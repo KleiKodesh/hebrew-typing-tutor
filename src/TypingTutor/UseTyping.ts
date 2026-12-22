@@ -25,7 +25,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   const accuracy = ref(100)
   const wpm = ref(0)
   const progress = ref(0)
-  const start = ref<number | null>(null)
+  const start = ref<Date | null>(null)
   const lastKey = ref('')
   const heldKey = ref('')
   const mistakeKey = ref('')
@@ -132,15 +132,42 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   const showSummary = ref(false)
   const summaryData = ref<{
     accuracy: number; wpm: number; ayinAccuracy: number | null
-    timeUsedMs: number; hasAyinCheck: boolean
+    timeUsedMs: number; hasAyinCheck: boolean; missedLetters: string[]
   } | null>(null)
+
+  // Practice lesson built from the user's mistakes (#451): not part of any
+  // stage; finishing it returns to the lesson the user came from.
+  const PRACTICE_ID = 'practice'
+  const isPractice = computed(() => currentLesson.value.lesson_id === PRACTICE_ID)
+  let practiceReturn: { lesson: Lesson; stage: Stage | null; zoneIndex: number } | null = null
 
   const showRedoConfirm = ref(false)
   const pendingRedoLesson = ref<Lesson | null>(null)
   const pendingRedoStage = ref<Stage | null>(null)
   const redoSummaryData = ref<ReturnType<typeof getLessonStats>>(null)
 
+  // ── Mistakes made in the current lesson (diff of `weak` since it started) ──
+  let weakAtLessonStart: Record<string, number> = {}
+  function lessonMissedLetters(): string[] {
+    return Object.entries(weak.value)
+      .map(([ch, n]) => [ch, n - (weakAtLessonStart[ch] ?? 0)] as const)
+      .filter(([ch, n]) => n > 0 && ch.trim() !== '')
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([ch]) => ch)
+  }
+
   function triggerLessonComplete() {
+    const missedLetters = lessonMissedLetters()
+    if (isPractice.value) {
+      // A practice lesson is never marked complete; its summary leads back.
+      summaryData.value = {
+        accuracy: accuracy.value, wpm: wpm.value, ayinAccuracy: null,
+        timeUsedMs: session.sessionElapsedMs.value, hasAyinCheck: false, missedLetters,
+      }
+      showSummary.value = true
+      return
+    }
     const lessonId = currentLesson.value.lesson_id ?? currentLesson.value.title
     // A lesson finished again (e.g. reopened after leaving the app) still gets
     // its summary, so the user can move on to the next lesson; confetti only
@@ -153,6 +180,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
       ayinAccuracy: currentLesson.value.ayin_check ? ayinAccuracy.value : null,
       timeUsedMs: session.sessionElapsedMs.value,
       hasAyinCheck: currentLesson.value.ayin_check ?? false,
+      missedLetters,
     }
     showSummary.value = true
     if (firstFinish) markLessonCompleted(lessonId, {
@@ -217,6 +245,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     ayinCorrect.value = 0; ayinTotal.value = 0
     showSummary.value = false; summaryData.value = null
     zone.resetZoneState(); zone.clearAutoAdvance()
+    weakAtLessonStart = { ...weak.value }
   }
 
   function resetZone() {
@@ -224,6 +253,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     accuracy.value = 100; wpm.value = 0; progress.value = 0; start.value = null
     lastKey.value = ''; mistakeKey.value = ''
     zone.resetZoneState(); zone.clearAutoAdvance()
+    weakAtLessonStart = { ...weak.value }
   }
 
   // ── Lesson application ──────────────────────────────────────────────────────
@@ -258,8 +288,21 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     () => zone.isComplete.value && !nav.canGoNext.value && nav.canGoNextStage.value
   )
 
+  function leavePractice() {
+    const back = practiceReturn
+    practiceReturn = null
+    if (!back) {
+      const stage = currentStage.value ?? allStages.value[0]
+      if (stage) { currentStage.value = stage; applyLesson(stage.lessons[0]) }
+      return
+    }
+    currentStage.value = back.stage
+    applyLesson(back.lesson, back.zoneIndex)
+  }
+
   function dismissSummaryAndAdvance() {
     showSummary.value = false; summaryData.value = null
+    if (isPractice.value) { leavePractice(); return }
     if (nav.canGoNext.value) nav.goNextLesson()
     else if (nav.canGoNextStage.value) nav.goNextStage()
   }
@@ -268,6 +311,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     showSummary.value = false; summaryData.value = null
     zone.currentZoneIndex.value = 0
     resetTyping()
+    if (isPractice.value) return
     // Reset completion flag so congrats shows again when user completes the lesson again
     const lessonId = currentLesson.value.lesson_id ?? currentLesson.value.title
     resetLessonCompleted(lessonId)
@@ -286,6 +330,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     session.stopSessionTimer()
     zone.currentZoneIndex.value = 0
     resetTyping()
+    if (isPractice.value) return
     // Reset completion flag so congrats shows again when user completes the lesson again
     const lessonId = currentLesson.value.lesson_id ?? currentLesson.value.title
     resetLessonCompleted(lessonId)
@@ -304,6 +349,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   // All lesson navigation funnels through here so completed lessons always
   // prompt the user before overwriting their clean state.
   function navigateToLesson(lesson: Lesson, stage?: Stage) {
+    practiceReturn = null
     const lessonId = lesson.lesson_id ?? lesson.title
     if (isLessonCompleted(lessonId)) {
       pendingRedoLesson.value = lesson
@@ -364,6 +410,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   function clearAllProgress() {
     resetTyping()
     weak.value = {}
+    weakAtLessonStart = {}
     stageCompletions.value = {}
     if (userName?.value) {
       persistence.resetUserData(userName.value)
@@ -375,21 +422,97 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     session.resetSession()
   }
 
-  // ── Weak-letter drill ───────────────────────────────────────────────────────
-  function generateWeakLesson() {
-    const weakLetters = Object.entries(weak.value)
-      .sort((a, b) => b[1] - a[1]).slice(0, 5).map((x) => x[0])
-    if (weakLetters.length === 0) return
-    const lesson: Lesson = {
-      title: 'תרגיל חיזוק',
-      text: 'תרגיל מותאם אישית — האותיות שגרמו לך לטעויות הכי הרבה.',
-      exercise_zones: { zone_a: null, zone_b: null, zone_c: (weakLetters.join(' ') + ' ').repeat(20).trim() },
-      exercise_mode: 'copy',
-      ayin_check: weakLetters.includes(AYIN),
+  // ── Practice my mistakes (#451) ─────────────────────────────────────────────
+  /** Most-missed characters across all sessions, most first. */
+  const topWeakLetters = computed(() => {
+    const learned = learnedLetters()
+    return Object.entries(weak.value)
+      .filter(([ch, n]) => n > 0 && learned.has(ch))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([ch, n]) => ({ letter: ch, count: n }))
+  })
+
+  /** Characters the user has met so far (everything in the lessons up to here). */
+  function learnedLetters(): Set<string> {
+    return new Set(learnedTexts().join('').replace(/\s/g, ''))
+  }
+
+  /** Every lesson text up to and including the current stage. */
+  function learnedTexts(): string[] {
+    const stageIndex = Math.max(0, nav.currentStageIndex.value)
+    const texts: string[] = []
+    for (const stage of allStages.value.slice(0, stageIndex + 1)) {
+      for (const l of stage.lessons) {
+        const z = l.exercise_zones
+        for (const s of [z?.zone_a, z?.zone_b, z?.zone_c, l.exercise]) if (s) texts.push(s)
+      }
     }
-    currentLesson.value = lesson
-    zone.currentZoneIndex.value = 0
-    resetTyping()
+    return texts
+  }
+
+  function shuffled<T>(items: T[]): T[] {
+    const a = [...items]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a
+  }
+
+  /**
+   * Builds a three-part practice lesson from the given characters (default:
+   * the most-missed ones), using only characters the user has already met.
+   */
+  function practiceMistakes(letters?: string[]) {
+    const texts = learnedTexts()
+    const learned = learnedLetters()
+    const targets = (letters ?? topWeakLetters.value.map((x) => x.letter))
+      .filter((ch) => learned.has(ch))
+      .slice(0, 5)
+    if (targets.length === 0) return
+
+    // Zone A: each target paired with the home-row letters it was learned with.
+    const partners = ['ש', 'ד', 'ג', 'כ', 'ע', 'י', 'ח', 'ל', 'ך', 'ף'].filter((ch) => learned.has(ch))
+    const pairs: string[] = []
+    for (const t of targets) {
+      for (const p of partners.filter((ch) => ch !== t).slice(0, 5)) pairs.push(t + p, p + t)
+      pairs.push(t + t)
+    }
+
+    // Zones B and C: real words from the lessons that contain a target.
+    const words = new Set<string>()
+    for (const text of texts) {
+      for (const w of text.split(/\s+/)) {
+        if (w.length > 1 && [...w].some((ch) => targets.includes(ch))) words.add(w)
+      }
+    }
+    const wordList = shuffled([...words]).slice(0, 30)
+
+    const lesson: Lesson = {
+      lesson_id: PRACTICE_ID,
+      title: 'תרגול הטעויות שלי',
+      text: 'שיעור שנבנה מהאותיות שבהן טעית הכי הרבה. הקלד לאט ובדיוק.',
+      exercise_zones: {
+        zone_a: pairs.join(' '),
+        zone_b: wordList.length ? wordList.join(' ') : null,
+        zone_c: wordList.length
+          ? shuffled([...wordList, ...pairs.slice(0, 10)]).join(' ')
+          : (targets.join(' ') + ' ').repeat(10).trim(),
+      },
+      exercise_mode: 'copy',
+      ayin_check: targets.includes(AYIN),
+    }
+    if (!isPractice.value) {
+      practiceReturn = {
+        lesson: currentLesson.value,
+        stage: currentStage.value,
+        zoneIndex: zone.currentZoneIndex.value,
+      }
+    }
+    session.stopSessionTimer()
+    showSummary.value = false; summaryData.value = null
+    applyLesson(lesson)
   }
 
   // ── Bootstrap ──────────────────────────────────────────────────────────────────
@@ -442,7 +565,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
       zone: zone.currentZoneIndex.value,
     }),
     () => {
-      if (userName?.value) {
+      if (userName?.value && !isPractice.value) {
         const stageIndex = currentStage.value
           ? allStages.value.findIndex((s) => s.stage_id === currentStage.value!.stage_id)
           : 0
@@ -460,7 +583,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   watch(
     () => zone.isComplete.value,
     (isComplete) => {
-      if (isComplete && currentStage.value) {
+      if (isComplete && currentStage.value && !isPractice.value) {
         const stageId = currentStage.value.stage_id
         const lessonId = currentLesson.value.lesson_id ?? currentLesson.value.title
         const zoneIndex = zone.currentZoneIndex.value
@@ -484,6 +607,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     watch(userName, () => {
       if (!userName.value || allStages.value.length === 0) return
 
+      practiceReturn = null
       // Reload all user data from persistence
       weak.value = persistence.loadWeak(userName.value)
       stageCompletions.value = {} // Clear cache, will be loaded on demand
@@ -524,21 +648,24 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     ayinAccuracy, ayinTotal,
     showSummary, summaryData, dismissSummaryAndAdvance, dismissSummaryAndStay,
     showRedoConfirm, confirmRedo, cancelRedo, redoSummaryData,
-    canGoPrev: nav.canGoPrev, canGoNext: nav.canGoNext,
+    canGoPrev: computed(() => isPractice.value || nav.canGoPrev.value), canGoNext: nav.canGoNext,
     canGoPrevStage: nav.canGoPrevStage, canGoNextStage: nav.canGoNextStage,
     highlightNextStage,
     lessonProgression: nav.lessonProgression, stageProgression: nav.stageProgression,
     lessonStageLabel: nav.lessonStageLabel,
-    goPrevLesson: nav.goPrevLesson, goNextLesson: nav.goNextLesson,
+    // A practice lesson is outside the stage: its arrows lead back to the lesson.
+    goPrevLesson: () => (isPractice.value ? leavePractice() : nav.goPrevLesson()),
+    goNextLesson: () => (isPractice.value ? leavePractice() : nav.goNextLesson()),
+    needsFix: zone.needsFix,
     goPrevStage: nav.goPrevStage, goNextStage: nav.goNextStage,
     onInput: input.onInput, onKeyDown: input.onKeyDown, onKeyUp: input.onKeyUp,
     clearHeldKey: input.clearHeldKey,
     triggerMistake: input.triggerMistake,
-    triggerEnglishWarning: input.triggerEnglishWarning,
     selectLesson, restartLesson,
     dismissExpired: session.dismissExpired,
     continueAfterExpiration: session.continueAfterExpiration,
-    clearAllProgress, clearAllProgressAndSession, generateWeakLesson,
+    clearAllProgress, clearAllProgressAndSession,
+    practiceMistakes, leavePractice, isPractice, topWeakLetters, getLessonStats,
     currentTarget: zone.currentTarget,
     jumpToZone: (index: number) => {
       zone.clearAutoAdvance()
