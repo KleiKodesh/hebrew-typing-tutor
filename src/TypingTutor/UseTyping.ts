@@ -142,11 +142,12 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
 
   function triggerLessonComplete() {
     const lessonId = currentLesson.value.lesson_id ?? currentLesson.value.title
-    // Only show summary if this lesson hasn't been completed before
-    if (isLessonCompleted(lessonId)) {
-      return
-    }
-    fireConfetti()
+    // A lesson finished again (e.g. reopened after leaving the app) still gets
+    // its summary, so the user can move on to the next lesson; confetti only
+    // the first time.
+    // Saved stats stay those of the first full run.
+    const firstFinish = !isLessonCompleted(lessonId)
+    if (firstFinish) fireConfetti()
     summaryData.value = {
       accuracy: accuracy.value, wpm: wpm.value,
       ayinAccuracy: currentLesson.value.ayin_check ? ayinAccuracy.value : null,
@@ -154,7 +155,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
       hasAyinCheck: currentLesson.value.ayin_check ?? false,
     }
     showSummary.value = true
-    markLessonCompleted(lessonId, {
+    if (firstFinish) markLessonCompleted(lessonId, {
       accuracy: accuracy.value, wpm: wpm.value,
       ayinAccuracy: currentLesson.value.ayin_check ? ayinAccuracy.value : null,
       timeUsedMs: session.sessionElapsedMs.value,
