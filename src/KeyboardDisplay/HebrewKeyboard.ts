@@ -32,6 +32,11 @@ export const HEBREW_KEY_BY_CODE: Record<string, readonly [string, string]> = {
   Space: [' ', ' '],
 }
 
+/** Characters typed with Shift (the second character of a key that differs from the first). */
+export const SHIFTED_CHARS: ReadonlySet<string> = new Set(
+  Object.values(HEBREW_KEY_BY_CODE).filter(([a, b]) => a !== b).map(([, b]) => b)
+)
+
 export const HOME_ROW_HE = KEYBOARD_HE[2]
 export const SPACE_ROW    = KEYBOARD_HE[4]
 

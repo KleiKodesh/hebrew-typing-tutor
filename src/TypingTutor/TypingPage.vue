@@ -2,16 +2,13 @@
   <div class="typing-card">
 
     <!-- ── Unsupported keyboard layout warning ── -->
-    <div v-if="needsFix && !inputWarning" class="warning-popup">
-      {{ t('יש טעויות בטקסט — תקן אותן עם Backspace כדי להמשיך') }}
-    </div>
     <div v-if="inputWarning" class="warning-popup">
       ⚠️ {{ t(inputWarning) }}
     </div>
 
     <!-- ── Stage intro overlay ── -->
     <StageIntroOverlay
-      v-if="showStageIntro && stageIntroData"
+      v-if="showStageIntro && stageIntroData && !showMenu"
       :stage-title="curriculumText(`curriculum.${stageIntroData.stageId}.title`, stageIntroData.title)"
       :stage-subtitle="stageIntroData.subtitle"
       :description="stageIntroData.description"
@@ -35,6 +32,18 @@
       @stay="dismissSummaryAndStay"
       @advance="dismissSummaryAndAdvance"
       @practice="practiceMistakes"
+    />
+
+    <!-- ── Main menu: every stage and lesson, opened at start and from the toolbar (#474) ── -->
+    <MainMenu
+      v-if="showMenu"
+      :stages="menuStages"
+      :can-practice="topWeakLetters.length > 0"
+      @continue="showMenu = false"
+      @progress="showProgress = true"
+      @practice="showMenu = false; practiceMistakes()"
+      @intro="showMenu = false; emit('show-intro')"
+      @open="openFromMenu"
     />
 
     <!-- ── My progress: completed lessons and most-missed letters (#451) ── -->
@@ -77,6 +86,7 @@
       @new-user="emit('new-user')"
       @reset-all="handleResetLesson"
       @show-progress="showProgress = true"
+      @show-menu="showMenu = true"
     />
 
     <!-- ── Main content ── -->
@@ -202,6 +212,8 @@ import FreeTypingPanel from './FreeTypingPanel.vue'
 import LessonInfoCard from './LessonInfoCard.vue'
 import StageIntroOverlay from './StageIntroOverlay.vue'
 import ProgressPanel from './ProgressPanel.vue'
+import MainMenu from './MainMenu.vue'
+import type { MenuStage } from './MainMenu.vue'
 import { useTyping, getZoneName } from './UseTyping'
 import { useUserProfile } from '../composables/useUserProfile'
 import { useUiLanguage } from '../composables/useUiLanguage'
@@ -248,8 +260,48 @@ const {
   restartLesson, dismissExpired, continueAfterExpiration,
   onInput, onKeyDown, onKeyUp,
   clearAllProgressAndSession, currentTarget, jumpToZone,
-  practiceMistakes, isPractice, topWeakLetters, getLessonStats, needsFix,
+  practiceMistakes, isPractice, topWeakLetters, getLessonStats, selectLesson,
 } = useTyping({ title: '', text: '' }, userName)
+
+// ── Main menu (#474) ─────────────────────────────────────────────────────────
+const showMenu = ref(true)
+// Keys must not reach the lesson's typing box behind the menu.
+watch(showMenu, (open) => {
+  if (open && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  if (!open) nextTick(focusInput)
+}, { immediate: true })
+const menuStages = computed<MenuStage[]>(() => {
+  if (!showMenu.value) return []
+  const currentId = currentLesson.value.lesson_id ?? currentLesson.value.title
+  return allStages.value.map((stage, si) => {
+    const lessons = stage.lessons.map((lesson, li) => {
+      const id = lesson.lesson_id ?? lesson.title
+      const stats = getLessonStats(id)
+      return {
+        id, index: li,
+        title: lesson.lesson_id
+          ? curriculumText(`curriculum.${lesson.lesson_id}.title`, lesson.title)
+          : lesson.title,
+        done: stats !== null, current: id === currentId,
+        accuracy: stats?.accuracy ?? 0, wpm: stats?.wpm ?? 0,
+      }
+    })
+    return {
+      id: stage.stage_id, index: si,
+      title: curriculumText(`curriculum.${stage.stage_id}.title`, stage.stage_title),
+      done: lessons.filter((l) => l.done).length,
+      lessons,
+    }
+  })
+})
+
+function openFromMenu(stageIndex: number, lessonIndex: number) {
+  const stage = allStages.value[stageIndex]
+  const lesson = stage?.lessons[lessonIndex]
+  if (!lesson) return
+  showMenu.value = false
+  selectLesson(lesson, stage)
+}
 
 // ── My progress panel (#451) ────────────────────────────────────────────────
 const showProgress = ref(false)
@@ -307,6 +359,7 @@ const confirmReset = () => {
 
 // ── Auto-focus on lesson/zone change ─────────────────────────────────────────
 function focusInput() {
+  if (showMenu.value) return
   if (exerciseMode.value === 'free') freeInputRef.value?.focus()
   else inputAreaRef.value?.focusInput()
 }

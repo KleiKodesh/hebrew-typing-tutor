@@ -66,6 +66,17 @@
       </button>
       </span>
       <button
+        class="nav-button menu-button"
+        type="button"
+        @click="$emit('show-menu')"
+        :title="t('תפריט ראשי')"
+        :aria-label="t('תפריט ראשי')"
+      >
+        <svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+          <path d="M3 11L12 4L21 11M5 9.5V20H10V14H14V20H19V9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button
         class="nav-button progress-button"
         type="button"
         @click="$emit('show-progress')"
@@ -140,7 +151,7 @@ defineProps<{
   lessonStageLabel?: string
 }>()
 
-const emit = defineEmits(['prev-stage', 'prev-lesson', 'restart-lesson', 'next-lesson', 'next-stage', 'show-intro', 'new-user', 'reset-all', 'show-progress'])
+const emit = defineEmits(['prev-stage', 'prev-lesson', 'restart-lesson', 'next-lesson', 'next-stage', 'show-intro', 'new-user', 'reset-all', 'show-progress', 'show-menu'])
 
 function handleReset() {
   emit('reset-all')

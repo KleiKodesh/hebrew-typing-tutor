@@ -362,9 +362,9 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     }
   }
 
-  function selectLesson(lesson: Lesson) {
+  function selectLesson(lesson: Lesson, stage?: Stage) {
     session.stopSessionTimer()
-    navigateToLesson(lesson)
+    navigateToLesson(lesson, stage)
   }
 
   function confirmRedo() {
@@ -429,7 +429,6 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     return Object.entries(weak.value)
       .filter(([ch, n]) => n > 0 && learned.has(ch))
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
       .map(([ch, n]) => ({ letter: ch, count: n }))
   })
 
@@ -656,7 +655,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     // A practice lesson is outside the stage: its arrows lead back to the lesson.
     goPrevLesson: () => (isPractice.value ? leavePractice() : nav.goPrevLesson()),
     goNextLesson: () => (isPractice.value ? leavePractice() : nav.goNextLesson()),
-    needsFix: zone.needsFix,
+
     goPrevStage: nav.goPrevStage, goNextStage: nav.goNextStage,
     onInput: input.onInput, onKeyDown: input.onKeyDown, onKeyUp: input.onKeyUp,
     clearHeldKey: input.clearHeldKey,

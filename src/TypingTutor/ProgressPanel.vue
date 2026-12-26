@@ -6,7 +6,7 @@
       <section class="progress-section">
         <div class="progress-section-label">{{ t('האותיות שבהן טעית הכי הרבה') }}</div>
         <div v-if="weakLetters.length" class="weak-chips" dir="rtl">
-          <span v-for="w in weakLetters" :key="w.letter" class="weak-chip">
+          <span v-for="w in weakLetters" :key="w.letter" class="weak-chip" :title="`${w.count} ${t('טעויות')}`">
             <span class="weak-letter">{{ w.letter }}</span>
             <span class="weak-count">{{ w.count }}</span>
           </span>
@@ -86,7 +86,9 @@ function formatTime(ms: number): string {
   padding: clamp(18px, 2.5vw, 24px);
   max-width: 520px;
   width: 100%;
-  max-height: 85vh;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
@@ -100,8 +102,8 @@ function formatTime(ms: number): string {
   text-align: center;
 }
 
-.progress-section { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.progress-section:nth-of-type(2) { overflow-y: auto; flex: 1; }
+/* #474: the whole box scrolls, so every letter and lesson has room. */
+.progress-section { display: flex; flex-direction: column; gap: 6px; }
 
 .progress-section-label {
   font-size: 12px;
@@ -109,19 +111,25 @@ function formatTime(ms: number): string {
   color: var(--text-tertiary);
 }
 
-.weak-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.weak-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+}
 
 .weak-chip {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
-  gap: 4px;
-  padding: 3px 8px;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 6px;
+  white-space: nowrap;
   border-radius: 6px;
   background: rgba(217,119,6,0.10);
 }
 
 .weak-letter { font-size: 18px; font-weight: 700; color: var(--text-primary); }
-.weak-count { font-size: 11px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.weak-count { font-size: 13px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 
 .progress-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .progress-table th {

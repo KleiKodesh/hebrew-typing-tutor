@@ -44,7 +44,7 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
-import { KEYBOARD_HE, KEY_UNITS } from './HebrewKeyboard'
+import { KEYBOARD_HE, KEY_UNITS, SHIFTED_CHARS, FINGER_MAP } from './HebrewKeyboard'
 import { useKeyboardSizing } from './useKeyboardSizing'
 import { useHandOverlays } from './useHandOverlays'
 
@@ -104,13 +104,21 @@ function normalizeKey(key: string) {
   return key
 }
 
+// #474: a character that needs Shift also lights the Shift key, on the hand
+// opposite the one that types the character (the touch-typing rule).
+function isShiftFor(key: string, char: string) {
+  if ((key !== 'LShift' && key !== 'Shift') || !SHIFTED_CHARS.has(char)) return false
+  const rightHand = (FINGER_MAP[char] ?? '').startsWith('right')
+  return key === (rightHand ? 'LShift' : 'Shift')
+}
+
 function keyClasses(key: string) {
   // A shifted character (" or :) lights the key that types it.
   const norm = (v: string) => normalizeKey(v) === normalizeKey(key) ||
     (v.length === 1 && isDualKey(key) && getShifted(key) === v)
   return {
     held:    norm(props.heldKey),
-    next:    norm(props.nextKey),
+    next:    norm(props.nextKey) || isShiftFor(key, props.nextKey),
     mistake: norm(props.mistakeKey),
     special: wideKeys.has(key) || (key.length > 1 && !isDualKey(key)),
   }
