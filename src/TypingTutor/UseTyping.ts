@@ -11,6 +11,7 @@ import { useSessionTimer } from './useSessionTimer'
 import { useZoneProgress } from './useZoneProgress'
 import { useLessonNavigation } from './useLessonNavigation'
 import { useTypingInput } from './useTypingInput'
+import { compareTexts } from './compareTexts'
 import { buildPracticeZones, lessonLetters } from './practiceLesson'
 import { useUserProfile } from '../composables/useUserProfile'
 import { usePersistence } from '../composables/usePersistence'
@@ -159,18 +160,27 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   }
 
   // ── Results of the lesson's parts, so its summary covers the whole lesson ──
-  type PartResult = { typed: number; correct: number; minutes: number; ayinCorrect: number; ayinTotal: number }
+  type PartResult = { typed: number; scored: number; correct: number; minutes: number; ayinCorrect: number; ayinTotal: number }
   let partResults: Record<number, PartResult> = {}
   function savePartResult() {
-    partResults[zone.currentZoneIndex.value] = {
-      ...input.counts, ayinCorrect: ayinCorrect.value, ayinTotal: ayinTotal.value,
+    const result = { ...input.counts, ayinCorrect: ayinCorrect.value, ayinTotal: ayinTotal.value }
+    if (exerciseMode.value !== 'copy') {
+      // The whole target counts: what was left out is a mistake too.
+      const target = zone.currentTarget.value
+      const { mistakes, missed } = compareTexts(typed.value, target, true)
+      result.scored = Math.max(typed.value.length, target.length)
+      result.correct = result.scored - mistakes
+      result.ayinTotal = target.split(AYIN).length - 1
+      result.ayinCorrect = result.ayinTotal - missed.filter((ch) => ch === AYIN).length
+      for (const ch of missed) weak.value[ch] = (weak.value[ch] ?? 0) + 1
     }
+    partResults[zone.currentZoneIndex.value] = result
   }
   function lessonResult() {
     const sum = (key: keyof PartResult) => Object.values(partResults).reduce((n, p) => n + p[key], 0)
-    const typedCount = sum('typed'), minutes = sum('minutes'), ayin = sum('ayinTotal')
+    const typedCount = sum('typed'), scored = sum('scored'), minutes = sum('minutes'), ayin = sum('ayinTotal')
     return {
-      accuracy: typedCount ? Math.round((sum('correct') / typedCount) * 100) : 100,
+      accuracy: scored ? Math.round((sum('correct') / scored) * 100) : 100,
       wpm: minutes > 0 ? Math.round(typedCount / 5 / minutes) : 0,
       ayinAccuracy: currentLesson.value.ayin_check && ayin ? Math.round((sum('ayinCorrect') / ayin) * 100) : null,
       timeUsedMs: session.sessionElapsedMs.value,
@@ -242,9 +252,10 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   })
 
   const nextKey = computed(() => {
-    if (exerciseMode.value === 'free') return ''
+    // From memory: lighting the next key would give the text away.
+    if (exerciseMode.value === 'recall') return ''
     const t = zone.currentTarget.value
-    return typed.value.length < t.length ? t[typed.value.length] : ''
+    return t[zone.comparison.value?.end ?? typed.value.length] ?? ''
   })
 
   // ── Reset helpers ───────────────────────────────────────────────────────────
@@ -270,6 +281,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   // ── Lesson application ──────────────────────────────────────────────────────
   function applyLesson(lesson: Lesson, restoreZoneIndex?: number) {
     currentLesson.value = lesson
+    exerciseMode.value = lesson.exercise_mode ?? 'copy'
     resetTyping()
     // Restore zone index if provided, otherwise start at zone 0
     if (restoreZoneIndex !== undefined) {
@@ -415,7 +427,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   const input = useTypingInput(
     typed, accuracy, wpm, progress, start, lastKey, heldKey, mistakeKey,
     weak, ayinCorrect, ayinTotal, currentLesson, exerciseMode,
-    zone.currentTarget, zone.isZoneDone, session.sessionExpired,
+    zone.currentTarget, zone.isZoneDone, zone.comparison, session.sessionExpired,
     session.startSessionTimer,
   )
 
@@ -608,6 +620,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     advanceZone: zone.advanceZone,
     recallReady: zone.recallReady, recallHidden: zone.recallHidden,
     startRecall: zone.startRecall,
+    finishText: () => { if (typed.value) zone.finishedByUser.value = true },
     sessionElapsedMs: session.sessionElapsedMs,
     sessionWarning: session.sessionWarning, sessionExpired: session.sessionExpired,
     sessionSecondsDisplay: session.sessionSecondsDisplay,

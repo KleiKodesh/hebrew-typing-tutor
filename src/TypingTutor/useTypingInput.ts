@@ -1,6 +1,7 @@
 import { ref, watch, onUnmounted } from 'vue'
 import type { Ref } from 'vue'
 import type { Lesson, ExerciseMode } from './TypingTypes'
+import type { Comparison } from './compareTexts'
 import { AYIN, HEBREW_KEY_BY_CODE } from '../KeyboardDisplay/HebrewKeyboard'
 
 const ARABIC_CHARACTERS = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/
@@ -22,12 +23,13 @@ export function useTypingInput(
   exerciseMode: Ref<ExerciseMode>,
   currentTarget: Ref<string>,
   isZoneDone: Ref<boolean>,
+  comparison: Ref<Comparison | null>,
   sessionExpired: Ref<boolean>,
   startSessionTimer: () => void,
 ) {
   const inputWarning = ref('')
-  /** Of the text typed now: characters, correct ones, and the minutes up to the last of them. */
-  const counts = { typed: 0, correct: 0, minutes: 0 }
+  /** Of the text typed now: characters, how many are scored, the correct ones, and the minutes up to the last. */
+  const counts = { typed: 0, scored: 0, correct: 0, minutes: 0 }
   // Mistake log: each change counts only the characters it added (from the
   // first position that differs from the previous text), so a mistake is
   // logged once, wherever the caret was. Sync, so every change is seen.
@@ -35,8 +37,8 @@ export function useTypingInput(
   // are not letter mistakes.
   let prevTyped = ''
   watch(typed, (v) => {
-    // Free typing has no target to compare with.
-    const target = exerciseMode.value === 'free' ? '' : currentTarget.value
+    // Without marks (recall, free) the mistakes are counted when the text is done.
+    const target = exerciseMode.value === 'copy' ? currentTarget.value : ''
     let p = 0
     while (p < v.length && p < prevTyped.length && v[p] === prevTyped[p]) p++
     // Common suffix too, so text after a mid-text insert is not re-counted.
@@ -78,6 +80,8 @@ export function useTypingInput(
    */
   function onKeyDown(event: KeyboardEvent) {
     if (event.isComposing || event.altKey || event.metaKey) return
+    // The exercises have one line; on a button Enter still presses it.
+    if (event.key === 'Enter' && event.target instanceof HTMLTextAreaElement) event.preventDefault()
     if (event.key === 'Backspace') {
       event.preventDefault()
       heldKey.value = event.key
@@ -97,7 +101,7 @@ export function useTypingInput(
     onInput()
   }
   /** Between the last letter and the next part: keys pressed too fast change nothing. */
-  function isTextDone() { return exerciseMode.value !== 'free' && isZoneDone.value }
+  function isTextDone() { return isZoneDone.value }
   function onKeyUp() { heldKey.value = '' }
   function clearHeldKey() { heldKey.value = '' }
 
@@ -139,20 +143,27 @@ export function useTypingInput(
       }
       if (expected === AYIN) ayinT++
     }
+    let reached = typed.value.length, scored = typed.value.length
+    if (comparison.value) {
+      const { end, mistakes, missed } = comparison.value
+      reached = end
+      scored = Math.max(typed.value.length, end)
+      correct = scored - mistakes
+      ayinT = target.slice(0, end).split(AYIN).length - 1
+      ayinC = ayinT - missed.filter((ch) => ch === AYIN).length
+    }
 
     if (currentLesson.value.ayin_check) {
       ayinCorrect.value = ayinC
       ayinTotal.value = ayinT
     }
 
-    accuracy.value = typed.value.length === 0
-      ? 100
-      : Math.round((correct / typed.value.length) * 100)
+    accuracy.value = scored === 0 ? 100 : Math.round((correct / scored) * 100)
 
     const elapsed = (new Date().getTime() - start.value!.getTime()) / 1000 / 60
-    counts.typed = typed.value.length; counts.correct = correct; counts.minutes = elapsed
+    counts.typed = typed.value.length; counts.scored = scored; counts.correct = correct; counts.minutes = elapsed
     wpm.value = elapsed > 0 ? Math.round(typed.value.length / 5 / elapsed) : 0
-    progress.value = Math.min(100, Math.round((typed.value.length / target.length) * 100))
+    progress.value = Math.min(100, Math.round((reached / target.length) * 100))
     lastKey.value = typed.value.slice(-1)
   }
 

@@ -132,27 +132,35 @@
         @start="startRecall"
       />
 
-      
+      <div v-else class="typing-row" :class="{ grow: exerciseMode === 'free' }">
+        <!-- Free mode: the text stands above, without marks -->
+        <FreeTypingPanel
+          v-if="exerciseMode === 'free'"
+          ref="freeInputRef"
+          v-model="typed"
+          @input="onInput"
+        />
 
-      <!-- Free mode: no target, just a textarea -->
-      <FreeTypingPanel
-        v-else-if="exerciseMode === 'free'"
-        ref="freeInputRef"
-        v-model="typed"
-        @input="onInput"
-      />
+        <!-- Copy / recall-hidden mode: exercise strip + input strip -->
+        <InputArea
+          v-else
+          ref="inputAreaRef"
+          :model-value="typed"
+          :display-text="displayText"
+          :is-hidden="exerciseMode === 'recall' && recallHidden"
+          @update:modelValue="typed = $event"
+          @input="onInput"
+          @reveal="showRecallPanel"
+        />
 
-      <!-- Copy / recall-hidden mode: exercise strip + input strip -->
-      <InputArea
-        ref="inputAreaRef"
-        v-else
-        :model-value="typed"
-        :display-text="displayText"
-        :is-hidden="exerciseMode === 'recall' && recallHidden"
-        @update:modelValue="typed = $event"
-        @input="onInput"
-        @reveal="showRecallPanel"
-      />
+        <!-- No marks, so the text may end with letters missing: the user says when it is done -->
+        <button
+          v-if="exerciseMode !== 'copy'"
+          class="done-btn"
+          :disabled="!typed"
+          @click="finishText"
+        >{{ t('סיימתי') }}</button>
+      </div>
 
       
 
@@ -244,7 +252,7 @@ const {
   typed, accuracy, wpm, progress, lastKey, heldKey, nextKey, mistakeKey,
   inputWarning, currentLesson, currentStage, allStages, displayText, exerciseMode,
   currentZone, currentZoneIndex, availableZones,
-  recallReady, recallHidden, startRecall,
+  recallReady, recallHidden, startRecall, finishText,
   sessionSecondsDisplay, sessionWarning, sessionExpired,
   ayinAccuracy, showSummary, summaryData,
   dismissSummaryAndAdvance, dismissSummaryAndStay,
@@ -318,13 +326,8 @@ const progressRows = computed(() => {
 
 function showRecallPanel() {
   // return to the recall view so the user can re-read the text
-  try {
-    ;(recallReady as any).value = false
-    ;(recallHidden as any).value = false
-    console.log('[TypingPage] showRecallPanel called — recallReady reset')
-  } catch (e) {
-    console.error('Failed to show recall panel', e)
-  }
+  recallReady.value = false
+  recallHidden.value = false
 }
 
 const zoneText = computed(() => {
@@ -352,7 +355,7 @@ function focusInput() {
   else inputAreaRef.value?.focusInput()
 }
 
-watch(() => currentLesson.value?.lesson_id, () => focusInput())
+watch(() => currentLesson.value?.lesson_id, () => nextTick(focusInput))
 watch(() => currentZoneIndex.value, () => focusInput())
 
 // ── Typing works wherever the focus is ───────────────────────────────────────
@@ -495,7 +498,33 @@ watch(showSummary, (visible) => {
   color: var(--text-primary);
   direction: rtl;
   font-size: 16px;
+  flex-shrink: 0;
+  max-height: 45%;
+  overflow-y: auto;
 }
+
+.typing-row {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 0;
+}
+.typing-row.grow { flex: 1 0 60px; }
+.typing-row > :first-child { flex: 1 1 0; min-width: 0; }
+
+.done-btn {
+  align-self: flex-end;
+  flex-shrink: 0;
+  background: var(--accent-primary);
+  color: var(--on-accent);
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.done-btn:disabled { opacity: 0.45; cursor: default; }
 .zone-text-title {
   font-weight: 700;
   color: var(--accent-primary);

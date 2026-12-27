@@ -8,7 +8,7 @@
       @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value); $emit('input', $event)"
       @mousedown="onMouseDown"
       @drop.prevent
-      :placeholder="placeholderText('הקלד חופשי...')"
+      :placeholder="placeholderText('הקלד כאן...')"
       dir="rtl"
     ></textarea>
   </div>
@@ -26,14 +26,14 @@ const { t, language } = useUiLanguage()
 // dots then stay after the words ("Type here...", not "...Type here").
 const placeholderText = (he: string) => language.value === 'en' ? t(he) + '\u200E' : t(he)
 
-defineProps<{ modelValue: string }>()
 defineEmits<{
   'update:modelValue': [value: string]
   input: [e: Event]
 }>()
 
+const props = defineProps<{ modelValue: string }>()
 const inputEl = ref<HTMLTextAreaElement | null>(null)
-const { onMouseDown } = useCaretAtEnd(inputEl)
+const { onMouseDown } = useCaretAtEnd(inputEl, () => props.modelValue)
 defineExpose({ focus: () => inputEl.value?.focus() })
 </script>
 

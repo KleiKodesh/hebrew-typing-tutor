@@ -1,5 +1,6 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import type { Ref } from 'vue'
+import { compareTexts } from './compareTexts'
 import type { Lesson, ExerciseMode, ZoneKey } from './TypingTypes'
 
 function getZones(lesson: Lesson): ZoneKey[] {
@@ -50,15 +51,24 @@ export function useZoneProgress(
     return lesson.exercise ?? lesson.text
   })
 
+  // Recall and free lessons show no marks, so they are compared as whole texts.
+  const comparison = computed(() =>
+    exerciseMode.value === 'copy' ? null : compareTexts(typed.value, currentTarget.value)
+  )
+  // "Done" pressed: what was not remembered counts as mistakes.
+  const finishedByUser = ref(false)
+
   const isZoneDone = computed(() => {
     const t = currentTarget.value
     // Done when the whole text is typed; mistakes lower the accuracy but
     // need not be fixed (#474: having to go back was slow and annoying).
-    return t.length > 0 && typed.value.length >= t.length
+    if (t.length === 0) return false
+    if (comparison.value) return finishedByUser.value || comparison.value.end >= t.length
+    return typed.value.length >= t.length
   })
 
   const isComplete = computed(
-    () => exerciseMode.value !== 'free' && isZoneDone.value && isLastZone.value
+    () => isZoneDone.value && isLastZone.value
   )
 
   // recall mode
@@ -73,6 +83,7 @@ export function useZoneProgress(
   function resetZoneState() {
     recallReady.value = false
     recallHidden.value = false
+    finishedByUser.value = false
   }
 
   function advanceZone() {
@@ -113,6 +124,8 @@ export function useZoneProgress(
     availableZones,
     isLastZone,
     currentTarget,
+    comparison,
+    finishedByUser,
     isZoneDone,
     isComplete,
     recallReady,

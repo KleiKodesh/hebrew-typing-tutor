@@ -171,6 +171,8 @@ const handOverlays = useHandOverlays(nextKeyRef, prevKeyRef, lang, kbWidth, kbHe
   flex-direction: column;
   gap: 4px;
   position: relative;
+  /* The letters grow with the keyboard (cqw), so they stay readable (tutor issue #3). */
+  container-type: inline-size;
 }
 
 .row {
@@ -194,8 +196,8 @@ const handOverlays = useHandOverlays(nextKeyRef, prevKeyRef, lang, kbWidth, kbHe
   border-radius: 6px;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  font-size: clamp(9px, 2vw, 12px);
-  font-weight: 500;
+  font-size: clamp(11px, 3cqw, 32px);
+  font-weight: 600;
   color: var(--text-primary);
   padding: 0 1px;
   white-space: nowrap;
@@ -205,6 +207,13 @@ const handOverlays = useHandOverlays(nextKeyRef, prevKeyRef, lang, kbWidth, kbHe
   cursor: default;
   user-select: none;
   letter-spacing: 0.01em;
+}
+
+.single-key-content,
+.dual-key-content {
+  /* Above the hands: a hand never covers a letter. */
+  position: relative;
+  z-index: 11;
 }
 
 .single-key-content {
@@ -226,12 +235,13 @@ const handOverlays = useHandOverlays(nextKeyRef, prevKeyRef, lang, kbWidth, kbHe
   line-height: 1;
 }
 
-.dual-key-content .shifted   { font-size: clamp(6px, 1.5vw, 8px); opacity: 0.55; }
-.dual-key-content .unshifted { font-size: clamp(10px, 2.3vw, 13px); }
+.dual-key-content .shifted   { font-size: clamp(6px, 1.5cqw, 18px); opacity: 0.75; }
+.dual-key-content .unshifted { font-size: clamp(9px, 2.6cqw, 28px); }
 
 .key.special {
   background: var(--bg-tertiary);
   color: var(--text-tertiary);
+  font-size: clamp(8px, 1.6cqw, 18px);
   font-weight: 400;
 }
 
@@ -255,8 +265,8 @@ const handOverlays = useHandOverlays(nextKeyRef, prevKeyRef, lang, kbWidth, kbHe
 }
 
 .win-icon {
-  width: clamp(8px, 1.9vw, 12px);
-  height: clamp(8px, 1.9vw, 12px);
+  width: clamp(8px, 1.6cqw, 18px);
+  height: clamp(8px, 1.6cqw, 18px);
   display: block;
 }
 

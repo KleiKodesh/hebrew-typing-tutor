@@ -54,7 +54,7 @@ const props = defineProps<{
 const emit = defineEmits(['update:modelValue', 'input', 'reveal'])
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
-const { onMouseDown } = useCaretAtEnd(inputEl)
+const { onMouseDown } = useCaretAtEnd(inputEl, () => props.modelValue)
 
 function onInput(e: Event) {
   emit('update:modelValue', (e.target as HTMLTextAreaElement).value)

@@ -11,7 +11,7 @@ export interface Lesson {
   exercise?: string
   phase_label?: string
   salthouse_target?: string
-  exercise_mode?: string
+  exercise_mode?: ExerciseMode
   session_guidance?: string
   exercise_zones?: ExerciseZones
   ayin_check?: boolean
