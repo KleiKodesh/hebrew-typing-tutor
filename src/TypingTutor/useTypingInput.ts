@@ -21,6 +21,7 @@ export function useTypingInput(
   ayinTotal: Ref<number>,
   currentLesson: Ref<Lesson>,
   exerciseMode: Ref<ExerciseMode>,
+  unmarked: Ref<boolean>,
   currentTarget: Ref<string>,
   isZoneDone: Ref<boolean>,
   comparison: Ref<Comparison | null>,
@@ -37,8 +38,8 @@ export function useTypingInput(
   // are not letter mistakes.
   let prevTyped = ''
   watch(typed, (v) => {
-    // Without marks (recall, free) the mistakes are counted when the text is done.
-    const target = exerciseMode.value === 'copy' ? currentTarget.value : ''
+    // Without marks (recall, free, hidden text) the mistakes are counted when the text is done.
+    const target = unmarked.value ? '' : currentTarget.value
     let p = 0
     while (p < v.length && p < prevTyped.length && v[p] === prevTyped[p]) p++
     // Common suffix too, so text after a mid-text insert is not re-counted.

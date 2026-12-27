@@ -88,6 +88,9 @@ const englishByHebrew: Record<string, string> = {
   'הצג שוב': 'Show text again',
   'הקלד כאן...': 'Type here...',
   'סיימתי': 'Done',
+  'הסתרת הטקסט': 'Hide the text',
+  'הסתר את הטקסט והקלד מהזיכרון': 'Hide the text and type from memory',
+  'הצג את הטקסט': 'Show the text',
   '20 דקות הסתיימו': '20 minutes are up',
   'לפי מחקר Baddeley & Longman (1978), שיעור אחד ביום של עד 20 דקות הוא האפקטיבי ביותר.':
     'According to Baddeley & Longman (1978), one lesson of up to 20 minutes per day is most effective.',

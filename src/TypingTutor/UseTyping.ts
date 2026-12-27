@@ -33,6 +33,12 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   const mistakeKey = ref('')
   const weak = ref<Record<string, number>>({})
   const exerciseMode = ref<ExerciseMode>('copy')
+  // The user's own choice to hide the text of copy lessons (idea and design: zevisvei, #5);
+  // it stays on for this user, and "show again" shows the text until the next part.
+  const hideText = ref(false)
+  const hideTextPeek = ref(false)
+  /** No marks show the mistakes: the text is compared as a whole. */
+  const unmarked = computed(() => exerciseMode.value !== 'copy' || hideText.value)
 
   // ── Per-user key helpers ────────────────────────────────────────────────────
   function userPrefix(): string {
@@ -40,6 +46,9 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     return name ? `user:${name}:` : ''
   }
   function userKey(key: string): string { return `${userPrefix()}${key}` }
+
+  function loadHideText() { hideText.value = localStorage.getItem(userKey('hideText')) === '1' }
+  loadHideText()
 
   // ── Persistence ────────────────────────────────────────────────────────────
   const persistence = usePersistence()
@@ -164,7 +173,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   let partResults: Record<number, PartResult> = {}
   function savePartResult() {
     const result = { ...input.counts, ayinCorrect: ayinCorrect.value, ayinTotal: ayinTotal.value }
-    if (exerciseMode.value !== 'copy') {
+    if (unmarked.value) {
       // The whole target counts: what was left out is a mistake too.
       const target = zone.currentTarget.value
       const { mistakes, missed } = compareTexts(typed.value, target, true)
@@ -224,20 +233,28 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   }
 
   const zone = useZoneProgress(
-    currentLesson, exerciseMode, typed,
+    currentLesson, unmarked, typed,
     () => savePartResult(),
     () => resetZone(),
     () => triggerLessonComplete(),
   )
 
   // ── Display ─────────────────────────────────────────────────────────────────
+  const textHidden = computed(() => exerciseMode.value === 'recall'
+    ? zone.recallHidden.value
+    : exerciseMode.value === 'copy' && hideText.value && !hideTextPeek.value)
+
   const displayText = computed(() => {
     if (exerciseMode.value === 'free') return ''
-    if (exerciseMode.value === 'recall' && zone.recallHidden.value) return ''
+    if (textHidden.value) return ''
     const target = zone.currentTarget.value
     let html = ''
     for (let i = 0; i < target.length; i++) {
       const c = target[i] === ' ' ? '\u00a0' : target[i]
+      if (zone.comparison.value) {
+        html += i === zone.comparison.value.end ? `<span class="current">${c}</span>` : c
+        continue
+      }
       if (i < typed.value.length) {
         html += typed.value[i] === target[i]
           ? `<span class="correct">${c}</span>`
@@ -265,7 +282,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     lastKey.value = ''; heldKey.value = ''; mistakeKey.value = ''
     ayinCorrect.value = 0; ayinTotal.value = 0
     showSummary.value = false; summaryData.value = null
-    zone.resetZoneState(); zone.clearAutoAdvance()
+    zone.resetZoneState(); zone.clearAutoAdvance(); hideTextPeek.value = false
     weakAtLessonStart = { ...weak.value }
     partResults = {}
   }
@@ -275,7 +292,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     accuracy.value = 100; wpm.value = 0; progress.value = 0; start.value = null
     lastKey.value = ''; mistakeKey.value = ''
     ayinCorrect.value = 0; ayinTotal.value = 0
-    zone.resetZoneState(); zone.clearAutoAdvance()
+    zone.resetZoneState(); zone.clearAutoAdvance(); hideTextPeek.value = false
   }
 
   // ── Lesson application ──────────────────────────────────────────────────────
@@ -426,10 +443,18 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   // ── Input handling ──────────────────────────────────────────────────────────
   const input = useTypingInput(
     typed, accuracy, wpm, progress, start, lastKey, heldKey, mistakeKey,
-    weak, ayinCorrect, ayinTotal, currentLesson, exerciseMode,
+    weak, ayinCorrect, ayinTotal, currentLesson, exerciseMode, unmarked,
     zone.currentTarget, zone.isZoneDone, zone.comparison, session.sessionExpired,
     session.startSessionTimer,
   )
+
+  function toggleHideText() {
+    if (zone.isZoneDone.value) return
+    hideText.value = !hideText.value
+    hideTextPeek.value = false
+    localStorage.setItem(userKey('hideText'), hideText.value ? '1' : '0')
+    if (typed.value) input.onInput()
+  }
 
   // ── Progress persistence ────────────────────────────────────────────────────
   function clearAllProgress() {
@@ -588,6 +613,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
 
       practiceReturn = null
       // Reload all user data from persistence
+      loadHideText()
       weak.value = persistence.loadWeak(userName.value)
       stageCompletions.value = {} // Clear cache, will be loaded on demand
       session.reloadSessionForUser()
@@ -620,6 +646,8 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     advanceZone: zone.advanceZone,
     recallReady: zone.recallReady, recallHidden: zone.recallHidden,
     startRecall: zone.startRecall,
+    unmarked, hideText, textHidden, toggleHideText,
+    peekText: () => { hideTextPeek.value = true },
     finishText: () => { if (typed.value) zone.finishedByUser.value = true },
     sessionElapsedMs: session.sessionElapsedMs,
     sessionWarning: session.sessionWarning, sessionExpired: session.sessionExpired,

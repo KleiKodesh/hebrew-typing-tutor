@@ -1,7 +1,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import type { Ref } from 'vue'
 import { compareTexts } from './compareTexts'
-import type { Lesson, ExerciseMode, ZoneKey } from './TypingTypes'
+import type { Lesson, ZoneKey } from './TypingTypes'
 
 function getZones(lesson: Lesson): ZoneKey[] {
   if (!lesson.exercise_zones) return ['zone_c']
@@ -19,7 +19,7 @@ export function getZoneName(zone: ZoneKey): string {
 
 export function useZoneProgress(
   currentLesson: Ref<Lesson>,
-  exerciseMode: Ref<ExerciseMode>,
+  unmarked: Ref<boolean>,
   typed: Ref<string>,
   onZoneFinished: () => void,
   onZoneAdvance: () => void,
@@ -51,9 +51,9 @@ export function useZoneProgress(
     return lesson.exercise ?? lesson.text
   })
 
-  // Recall and free lessons show no marks, so they are compared as whole texts.
+  // Without marks (recall, free, hidden text) the texts are compared as a whole.
   const comparison = computed(() =>
-    exerciseMode.value === 'copy' ? null : compareTexts(typed.value, currentTarget.value)
+    unmarked.value ? compareTexts(typed.value, currentTarget.value) : null
   )
   // "Done" pressed: what was not remembered counts as mistakes.
   const finishedByUser = ref(false)

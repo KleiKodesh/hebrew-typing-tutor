@@ -147,15 +147,18 @@
           ref="inputAreaRef"
           :model-value="typed"
           :display-text="displayText"
-          :is-hidden="exerciseMode === 'recall' && recallHidden"
+          :is-hidden="textHidden"
+          :can-hide="exerciseMode === 'copy'"
+          :hide-on="hideText"
           @update:modelValue="typed = $event"
           @input="onInput"
-          @reveal="showRecallPanel"
+          @reveal="exerciseMode === 'recall' ? showRecallPanel() : peekText()"
+          @toggle-hide="toggleHideText"
         />
 
         <!-- No marks, so the text may end with letters missing: the user says when it is done -->
         <button
-          v-if="exerciseMode !== 'copy'"
+          v-if="unmarked"
           class="done-btn"
           :disabled="!typed"
           @click="finishText"
@@ -253,6 +256,7 @@ const {
   inputWarning, currentLesson, currentStage, allStages, displayText, exerciseMode,
   currentZone, currentZoneIndex, availableZones,
   recallReady, recallHidden, startRecall, finishText,
+  unmarked, hideText, textHidden, toggleHideText, peekText,
   sessionSecondsDisplay, sessionWarning, sessionExpired,
   ayinAccuracy, showSummary, summaryData,
   dismissSummaryAndAdvance, dismissSummaryAndStay,

@@ -12,6 +12,21 @@
         <span class="hidden-msg">{{ t('הטקסט מוסתר — הקלד מהזיכרון') }}</span>
         <a href="#" class="show-text-link" @click.prevent="$emit('reveal')">{{ t('הצג שוב') }}</a>
       </div>
+      <button
+        v-if="canHide"
+        type="button"
+        class="hide-btn"
+        :class="{ on: hideOn }"
+        :aria-pressed="hideOn"
+        :aria-label="t('הסתרת הטקסט')"
+        :title="t(hideOn ? 'הצג את הטקסט' : 'הסתר את הטקסט והקלד מהזיכרון')"
+        @click="$emit('toggle-hide')"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12s3-8 10-8 10 8 10 8-3 8-10 8-10-8-10-8z" /><circle cx="12" cy="12" r="3" />
+          <path v-if="hideOn" d="M3 3l18 18" />
+        </svg>
+      </button>
     </div>
     <textarea
       id="typing-input"
@@ -49,9 +64,11 @@ const props = defineProps<{
   modelValue?: string
   displayText?: string
   isHidden?: boolean
+  canHide?: boolean
+  hideOn?: boolean
 }>()
 
-const emit = defineEmits(['update:modelValue', 'input', 'reveal'])
+const emit = defineEmits(['update:modelValue', 'input', 'reveal', 'toggle-hide'])
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
 const { onMouseDown } = useCaretAtEnd(inputEl, () => props.modelValue)
@@ -135,6 +152,25 @@ watch(
   gap: 0;
   padding: 0;
 }
+
+/* The strip and, at its end, the button that hides it */
+.exercise-section { flex-direction: row; align-items: center; direction: rtl; }
+.exercise-section > :first-child { flex: 1 1 0; min-width: 0; }
+.hide-btn {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin: 0 8px;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+.hide-btn:hover { background: var(--bg-tertiary); }
+.hide-btn.on { color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 12%, transparent); }
+.hide-btn svg { display: block; width: 100%; height: 100%; }
 
 /* ── Tunnel strip ── */
 .tunnel {
