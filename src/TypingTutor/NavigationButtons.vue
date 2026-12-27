@@ -67,6 +67,8 @@
       </span>
       <button
         class="nav-button menu-button"
+        :class="{ 'menu-button--dot': updateColor }"
+        :style="updateColor ? { '--update-color': updateColor } : undefined"
         type="button"
         @click="$emit('show-menu')"
         :title="t('תפריט ראשי')"
@@ -130,6 +132,7 @@
 <script setup lang="ts">
 import { useDarkMode } from '../composables/useDarkMode'
 import { useUiLanguage } from '../composables/useUiLanguage'
+import { useUpdate } from '../composables/useUpdate'
 import { useKeyboardVisible } from '../composables/useKeyboardVisible'
 import UserDropdown from './UserDropdown.vue'
 
@@ -151,6 +154,9 @@ defineProps<{
   lessonStageLabel?: string
 }>()
 
+// The dot of a waiting update; the menu's row says what it is.
+const { color: updateColor } = useUpdate()
+
 const emit = defineEmits(['prev-stage', 'prev-lesson', 'restart-lesson', 'next-lesson', 'next-stage', 'show-intro', 'new-user', 'reset-all', 'show-progress', 'show-menu'])
 
 function handleReset() {
@@ -159,6 +165,17 @@ function handleReset() {
 </script>
 
 <style scoped>
+.menu-button--dot { position: relative; }
+.menu-button--dot::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--update-color);
+}
 .lesson-arrows { display: flex; align-items: center; gap: inherit; }
 /* The arrow icons are drawn for Hebrew; English mirrors them. */
 .lesson-arrows[dir='ltr'] .nav-button .icon { transform: scaleX(-1); }
