@@ -42,11 +42,17 @@ jobs:
           version="2$y.$((10#$m)).$((10#$d)).$((10#$h * 100 + 10#$min))"
           mkdir out
           makensis -WX -V2 -DVERSION="$version" -DPAGE="$PWD/page/index.html" -DOUT="$PWD/out/hebrew-typing-tutor-setup-$tag.exe" installer/tutor.nsi
-          ls -l out
+          mkdir test
+          makensis -WX -V2 -DOUT="$PWD/test/page-url.exe" installer/test-page-url.nsi
+          ls -l out test
       - uses: actions/upload-artifact@v4
         with:
           name: setup
           path: out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: page-url-test
+          path: test
   test:
     needs: build
     runs-on: windows-latest
@@ -59,9 +65,13 @@ jobs:
         with:
           name: setup
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: page-url-test
+          path: test
       - name: Install, update, remove
         shell: pwsh
-        run: ./installer/test-setup.ps1 -Setup (Get-Item out/*.exe).FullName -Shots "$env:RUNNER_TEMP\shots"
+        run: ./installer/test-setup.ps1 -Setup (Get-Item out/*.exe).FullName -PageUrlTest "$PWD\test\page-url.exe" -Shots "$env:RUNNER_TEMP\shots"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

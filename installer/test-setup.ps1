@@ -1,6 +1,6 @@
 ﻿# Installs, updates and removes the tutor for real on a GitHub runner (setup-exe.yml): alone, and beside a
 # (made up) Klei Kodesh install that must stay as it is. Writes to the user's own profile: never run it on your PC.
-param([Parameter(Mandatory)][string]$Setup, [string]$Shots)
+param([Parameter(Mandatory)][string]$Setup, [Parameter(Mandatory)][string]$PageUrlTest, [string]$Shots)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'only on a GitHub runner' }
 $script:failed = $false
@@ -21,6 +21,11 @@ function Uninstall {
 $page = [IO.Path]::GetFullPath("$dir\index.html")
 $he = "$menu\כלי קודש\הקלדה עיוורת.lnk"; $en = "$menu\Klei Kodesh\Touch Typing.lnk"
 $shell = New-Object -ComObject WScript.Shell
+
+# A Hebrew or spaced user name in the page's address.
+Start-Process $PageUrlTest -Wait
+$url = Get-Content (Join-Path (Split-Path $PageUrlTest) 'url.txt') -Raw
+Check ($url -eq 'file:///C:/Users/%D7%9E%D7%A9%D7%94%20%D7%9B%D7%94%D7%9F/a%23b%25c/index.html') "Hebrew user name: $url"
 
 Check ((Run $Setup '/LANG=en') -eq 0) 'clean PC: exit 0'
 Check ((Get-Item $page).Length -gt 100KB) 'the page is installed'
