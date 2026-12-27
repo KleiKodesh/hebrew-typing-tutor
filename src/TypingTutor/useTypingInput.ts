@@ -21,10 +21,13 @@ export function useTypingInput(
   currentLesson: Ref<Lesson>,
   exerciseMode: Ref<ExerciseMode>,
   currentTarget: Ref<string>,
+  isZoneDone: Ref<boolean>,
   sessionExpired: Ref<boolean>,
   startSessionTimer: () => void,
 ) {
   const inputWarning = ref('')
+  /** Of the text typed now: characters, correct ones, and the minutes up to the last of them. */
+  const counts = { typed: 0, correct: 0, minutes: 0 }
   // Mistake log: each change counts only the characters it added (from the
   // first position that differs from the previous text), so a mistake is
   // logged once, wherever the caret was. Sync, so every change is seen.
@@ -69,33 +72,32 @@ export function useTypingInput(
     }, 360)
   }
 
+  /**
+   * A key pressed anywhere on the page: letters and Backspace always work at the end
+   * of the text, wherever the focus is.
+   */
   function onKeyDown(event: KeyboardEvent) {
-    const target = event.target
-    const keyByCode = HEBREW_KEY_BY_CODE[event.code]
-    if (
-      !keyByCode ||
-      !(target instanceof HTMLTextAreaElement) ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.isComposing
-    ) {
+    if (event.isComposing || event.altKey || event.metaKey) return
+    if (event.key === 'Backspace') {
+      event.preventDefault()
       heldKey.value = event.key
+      if (!typed.value || isTextDone()) return
+      // Ctrl+Backspace: the last word, as in any text box.
+      typed.value = event.ctrlKey ? typed.value.replace(/\S*\s*$/, '') : typed.value.slice(0, -1)
+      onInput()
       return
     }
-
+    const keyByCode = HEBREW_KEY_BY_CODE[event.code]
+    if (!keyByCode || event.ctrlKey) return
     event.preventDefault()
     const character = keyByCode[event.shiftKey ? 1 : 0]
     heldKey.value = character
-    const selectionStart = target.selectionStart
-    const selectionEnd = target.selectionEnd
-    target.setRangeText(character, selectionStart, selectionEnd, 'end')
-    target.dispatchEvent(new InputEvent('input', {
-      bubbles: true,
-      inputType: 'insertText',
-      data: character,
-    }))
+    if (isTextDone()) return
+    typed.value += character
+    onInput()
   }
+  /** Between the last letter and the next part: keys pressed too fast change nothing. */
+  function isTextDone() { return exerciseMode.value !== 'free' && isZoneDone.value }
   function onKeyUp() { heldKey.value = '' }
   function clearHeldKey() { heldKey.value = '' }
 
@@ -105,12 +107,8 @@ export function useTypingInput(
     if (e) {
       const textarea = e.target as HTMLTextAreaElement
       if (ARABIC_CHARACTERS.test(textarea.value)) {
-        const selectionStart = textarea.selectionStart
-        const selectionEnd = textarea.selectionEnd
-        const prefixLength = textarea.value.slice(0, selectionStart).replace(ARABIC_CHARACTERS_GLOBAL, '').length
         typed.value = textarea.value.replace(ARABIC_CHARACTERS_GLOBAL, '')
         textarea.value = typed.value
-        textarea.setSelectionRange(prefixLength, prefixLength + (selectionEnd - selectionStart))
         triggerInputWarning('מקלדת ערבית — עבור לעברית')
       }
 
@@ -152,6 +150,7 @@ export function useTypingInput(
       : Math.round((correct / typed.value.length) * 100)
 
     const elapsed = (new Date().getTime() - start.value!.getTime()) / 1000 / 60
+    counts.typed = typed.value.length; counts.correct = correct; counts.minutes = elapsed
     wpm.value = elapsed > 0 ? Math.round(typed.value.length / 5 / elapsed) : 0
     progress.value = Math.min(100, Math.round((typed.value.length / target.length) * 100))
     lastKey.value = typed.value.slice(-1)
@@ -164,6 +163,7 @@ export function useTypingInput(
 
   return {
     inputWarning,
+    counts,
     triggerMistake,
     onKeyDown,
     onKeyUp,

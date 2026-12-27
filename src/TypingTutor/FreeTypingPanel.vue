@@ -6,8 +6,8 @@
       :class="{ 'placeholder-ltr': language === 'en' }"
       :value="modelValue"
       @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value); $emit('input', $event)"
-      @keydown="$emit('keydown', $event)"
-      @keyup="$emit('keyup', $event)"
+      @mousedown="onMouseDown"
+      @drop.prevent
       :placeholder="placeholderText('הקלד חופשי...')"
       dir="rtl"
     ></textarea>
@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useCaretAtEnd } from './useCaretAtEnd'
 import { useUiLanguage } from '../composables/useUiLanguage'
 
 // Typed text stays RTL Hebrew; an English placeholder reads LTR.
@@ -29,11 +30,10 @@ defineProps<{ modelValue: string }>()
 defineEmits<{
   'update:modelValue': [value: string]
   input: [e: Event]
-  keydown: [e: KeyboardEvent]
-  keyup: [e: KeyboardEvent]
 }>()
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+const { onMouseDown } = useCaretAtEnd(inputEl)
 defineExpose({ focus: () => inputEl.value?.focus() })
 </script>
 

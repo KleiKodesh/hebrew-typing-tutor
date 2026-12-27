@@ -20,6 +20,7 @@ export function useZoneProgress(
   currentLesson: Ref<Lesson>,
   exerciseMode: Ref<ExerciseMode>,
   typed: Ref<string>,
+  onZoneFinished: () => void,
   onZoneAdvance: () => void,
   onLessonComplete: () => void,
 ) {
@@ -88,6 +89,7 @@ export function useZoneProgress(
     autoAdvanceTimer = setTimeout(() => {
       autoAdvanceTimer = null
       if (!isLastZone.value) {
+        onZoneFinished()
         advanceZone()
         onZoneAdvance()
       } else {

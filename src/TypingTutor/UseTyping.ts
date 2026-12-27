@@ -11,6 +11,7 @@ import { useSessionTimer } from './useSessionTimer'
 import { useZoneProgress } from './useZoneProgress'
 import { useLessonNavigation } from './useLessonNavigation'
 import { useTypingInput } from './useTypingInput'
+import { buildPracticeZones, lessonLetters } from './practiceLesson'
 import { useUserProfile } from '../composables/useUserProfile'
 import { usePersistence } from '../composables/usePersistence'
 import { useUiLanguage } from '../composables/useUiLanguage'
@@ -157,14 +158,33 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
       .map(([ch]) => ch)
   }
 
+  // ── Results of the lesson's parts, so its summary covers the whole lesson ──
+  type PartResult = { typed: number; correct: number; minutes: number; ayinCorrect: number; ayinTotal: number }
+  let partResults: Record<number, PartResult> = {}
+  function savePartResult() {
+    partResults[zone.currentZoneIndex.value] = {
+      ...input.counts, ayinCorrect: ayinCorrect.value, ayinTotal: ayinTotal.value,
+    }
+  }
+  function lessonResult() {
+    const sum = (key: keyof PartResult) => Object.values(partResults).reduce((n, p) => n + p[key], 0)
+    const typedCount = sum('typed'), minutes = sum('minutes'), ayin = sum('ayinTotal')
+    return {
+      accuracy: typedCount ? Math.round((sum('correct') / typedCount) * 100) : 100,
+      wpm: minutes > 0 ? Math.round(typedCount / 5 / minutes) : 0,
+      ayinAccuracy: currentLesson.value.ayin_check && ayin ? Math.round((sum('ayinCorrect') / ayin) * 100) : null,
+      timeUsedMs: session.sessionElapsedMs.value,
+      hasAyinCheck: currentLesson.value.ayin_check ?? false,
+    }
+  }
+
   function triggerLessonComplete() {
+    savePartResult()
+    const result = lessonResult()
     const missedLetters = lessonMissedLetters()
     if (isPractice.value) {
       // A practice lesson is never marked complete; its summary leads back.
-      summaryData.value = {
-        accuracy: accuracy.value, wpm: wpm.value, ayinAccuracy: null,
-        timeUsedMs: session.sessionElapsedMs.value, hasAyinCheck: false, missedLetters,
-      }
+      summaryData.value = { ...result, ayinAccuracy: null, hasAyinCheck: false, missedLetters }
       showSummary.value = true
       return
     }
@@ -175,20 +195,9 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     // Saved stats stay those of the first full run.
     const firstFinish = !isLessonCompleted(lessonId)
     if (firstFinish) fireConfetti()
-    summaryData.value = {
-      accuracy: accuracy.value, wpm: wpm.value,
-      ayinAccuracy: currentLesson.value.ayin_check ? ayinAccuracy.value : null,
-      timeUsedMs: session.sessionElapsedMs.value,
-      hasAyinCheck: currentLesson.value.ayin_check ?? false,
-      missedLetters,
-    }
+    summaryData.value = { ...result, missedLetters }
     showSummary.value = true
-    if (firstFinish) markLessonCompleted(lessonId, {
-      accuracy: accuracy.value, wpm: wpm.value,
-      ayinAccuracy: currentLesson.value.ayin_check ? ayinAccuracy.value : null,
-      timeUsedMs: session.sessionElapsedMs.value,
-      hasAyinCheck: currentLesson.value.ayin_check ?? false,
-    })
+    if (firstFinish) markLessonCompleted(lessonId, result)
     
     // Mark lesson completed in hierarchical structure
     if (currentStage.value) {
@@ -206,6 +215,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
 
   const zone = useZoneProgress(
     currentLesson, exerciseMode, typed,
+    () => savePartResult(),
     () => resetZone(),
     () => triggerLessonComplete(),
   )
@@ -246,14 +256,15 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     showSummary.value = false; summaryData.value = null
     zone.resetZoneState(); zone.clearAutoAdvance()
     weakAtLessonStart = { ...weak.value }
+    partResults = {}
   }
 
   function resetZone() {
     typed.value = ''
     accuracy.value = 100; wpm.value = 0; progress.value = 0; start.value = null
     lastKey.value = ''; mistakeKey.value = ''
+    ayinCorrect.value = 0; ayinTotal.value = 0
     zone.resetZoneState(); zone.clearAutoAdvance()
-    weakAtLessonStart = { ...weak.value }
   }
 
   // ── Lesson application ──────────────────────────────────────────────────────
@@ -305,6 +316,8 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     if (isPractice.value) { leavePractice(); return }
     if (nav.canGoNext.value) nav.goNextLesson()
     else if (nav.canGoNextStage.value) nav.goNextStage()
+    // The last lesson of all: ready to be typed again.
+    else { zone.currentZoneIndex.value = 0; resetTyping() }
   }
 
   function dismissSummaryAndStay() {
@@ -402,7 +415,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
   const input = useTypingInput(
     typed, accuracy, wpm, progress, start, lastKey, heldKey, mistakeKey,
     weak, ayinCorrect, ayinTotal, currentLesson, exerciseMode,
-    zone.currentTarget, session.sessionExpired,
+    zone.currentTarget, zone.isZoneDone, session.sessionExpired,
     session.startSessionTimer,
   )
 
@@ -432,73 +445,28 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
       .map(([ch, n]) => ({ letter: ch, count: n }))
   })
 
-  /** Characters the user has met so far (everything in the lessons up to here). */
+  /** Characters the user has learned: those of the finished lessons and of the current one. */
   function learnedLetters(): Set<string> {
-    return new Set(learnedTexts().join('').replace(/\s/g, ''))
+    const current = isPractice.value ? practiceReturn?.lesson : currentLesson.value
+    const learned = allStages.value.flatMap((stage) => stage.lessons)
+      .filter((l) => isLessonCompleted(l.lesson_id ?? l.title))
+    if (current) learned.push(current)
+    return new Set(learned.map(lessonLetters).join(''))
   }
 
-  /** Every lesson text up to and including the current stage. */
-  function learnedTexts(): string[] {
-    const stageIndex = Math.max(0, nav.currentStageIndex.value)
-    const texts: string[] = []
-    for (const stage of allStages.value.slice(0, stageIndex + 1)) {
-      for (const l of stage.lessons) {
-        const z = l.exercise_zones
-        for (const s of [z?.zone_a, z?.zone_b, z?.zone_c, l.exercise]) if (s) texts.push(s)
-      }
-    }
-    return texts
-  }
-
-  function shuffled<T>(items: T[]): T[] {
-    const a = [...items]
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[a[i], a[j]] = [a[j], a[i]]
-    }
-    return a
-  }
-
-  /**
-   * Builds a three-part practice lesson from the given characters (default:
-   * the most-missed ones), using only characters the user has already met.
-   */
+  /** Builds a practice lesson from the given characters (default: the most-missed ones). */
   function practiceMistakes(letters?: string[]) {
-    const texts = learnedTexts()
     const learned = learnedLetters()
     const targets = (letters ?? topWeakLetters.value.map((x) => x.letter))
       .filter((ch) => learned.has(ch))
       .slice(0, 5)
     if (targets.length === 0) return
 
-    // Zone A: each target paired with the home-row letters it was learned with.
-    const partners = ['ש', 'ד', 'ג', 'כ', 'ע', 'י', 'ח', 'ל', 'ך', 'ף'].filter((ch) => learned.has(ch))
-    const pairs: string[] = []
-    for (const t of targets) {
-      for (const p of partners.filter((ch) => ch !== t).slice(0, 5)) pairs.push(t + p, p + t)
-      pairs.push(t + t)
-    }
-
-    // Zones B and C: real words from the lessons that contain a target.
-    const words = new Set<string>()
-    for (const text of texts) {
-      for (const w of text.split(/\s+/)) {
-        if (w.length > 1 && [...w].some((ch) => targets.includes(ch))) words.add(w)
-      }
-    }
-    const wordList = shuffled([...words]).slice(0, 30)
-
     const lesson: Lesson = {
       lesson_id: PRACTICE_ID,
       title: 'תרגול הטעויות שלי',
       text: 'שיעור שנבנה מהאותיות שבהן טעית הכי הרבה. הקלד לאט ובדיוק.',
-      exercise_zones: {
-        zone_a: pairs.join(' '),
-        zone_b: wordList.length ? wordList.join(' ') : null,
-        zone_c: wordList.length
-          ? shuffled([...wordList, ...pairs.slice(0, 10)]).join(' ')
-          : (targets.join(' ') + ' ').repeat(10).trim(),
-      },
+      exercise_zones: buildPracticeZones(allStages.value.flatMap((stage) => stage.lessons), targets, learned),
       exercise_mode: 'copy',
       ayin_check: targets.includes(AYIN),
     }

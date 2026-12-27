@@ -140,8 +140,6 @@
         ref="freeInputRef"
         v-model="typed"
         @input="onInput"
-        @keydown="onKeyDown"
-        @keyup="onKeyUp"
       />
 
       <!-- Copy / recall-hidden mode: exercise strip + input strip -->
@@ -153,9 +151,6 @@
         :is-hidden="exerciseMode === 'recall' && recallHidden"
         @update:modelValue="typed = $event"
         @input="onInput"
-        @keydown="onKeyDown"
-        @keyup="onKeyUp"
-        @blur="onBlur"
         @reveal="showRecallPanel"
       />
 
@@ -198,7 +193,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, computed } from 'vue'
+import { ref, watch, nextTick, computed, onMounted, onUnmounted } from 'vue'
 import NavigationButtons from './NavigationButtons.vue'
 import InputArea from './InputArea.vue'
 import KeyboardDisplay from '../KeyboardDisplay/KeyboardDisplay.vue'
@@ -265,11 +260,6 @@ const {
 
 // ── Main menu (#474) ─────────────────────────────────────────────────────────
 const showMenu = ref(true)
-// Keys must not reach the lesson's typing box behind the menu.
-watch(showMenu, (open) => {
-  if (open && document.activeElement instanceof HTMLElement) document.activeElement.blur()
-  if (!open) nextTick(focusInput)
-}, { immediate: true })
 const menuStages = computed<MenuStage[]>(() => {
   if (!showMenu.value) return []
   const currentId = currentLesson.value.lesson_id ?? currentLesson.value.title
@@ -345,8 +335,6 @@ const zoneText = computed(() => {
 
 
 
-function onBlur() {}
-
 // ── Reset ────────────────────────────────────────────────────────────────────
 const showResetConfirm = ref(false)
 const handleResetLesson = () => { showResetConfirm.value = true }
@@ -359,13 +347,47 @@ const confirmReset = () => {
 
 // ── Auto-focus on lesson/zone change ─────────────────────────────────────────
 function focusInput() {
-  if (showMenu.value) return
+  if (windowOpen.value) return
   if (exerciseMode.value === 'free') freeInputRef.value?.focus()
   else inputAreaRef.value?.focusInput()
 }
 
 watch(() => currentLesson.value?.lesson_id, () => focusInput())
 watch(() => currentZoneIndex.value, () => focusInput())
+
+// ── Typing works wherever the focus is ───────────────────────────────────────
+// Except in another input, or while a window is open over the lesson.
+const windowOpen = computed(() =>
+  showMenu.value || showProgress.value || showStageIntro.value || showSummary.value ||
+  showRedoConfirm.value || showResetConfirm.value || sessionExpired.value ||
+  (exerciseMode.value === 'recall' && !recallReady.value)
+)
+watch(windowOpen, (open) => {
+  if (open && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  if (!open) nextTick(focusInput)
+}, { immediate: true })
+
+function inOtherInput(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && !target.closest('.fluent-input, .free-input') &&
+    (target.isContentEditable || target.closest('input, textarea, select') !== null)
+}
+function onPageKeyDown(e: KeyboardEvent) {
+  if (!windowOpen.value && !inOtherInput(e.target)) onKeyDown(e)
+}
+// A click on a button leaves the focus on it, where Enter would press it again.
+function onPageClick(e: MouseEvent) {
+  if (!inOtherInput(e.target)) nextTick(focusInput)
+}
+onMounted(() => {
+  window.addEventListener('keydown', onPageKeyDown)
+  window.addEventListener('keyup', onKeyUp)
+  window.addEventListener('click', onPageClick)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', onPageKeyDown)
+  window.removeEventListener('keyup', onKeyUp)
+  window.removeEventListener('click', onPageClick)
+})
 
 // ── Stage intro ──────────────────────────────────────────────────────────────
 watch(() => currentStage.value, (stage) => {

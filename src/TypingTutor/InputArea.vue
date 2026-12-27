@@ -20,9 +20,8 @@
       :class="{ 'placeholder-ltr': language === 'en' }"
       :value="modelValue"
       @input="onInput"
-      @keydown="onKeyDown"
-      @keyup="onKeyUp"
-      @blur="onBlur"
+      @mousedown="onMouseDown"
+      @drop.prevent
       :placeholder="placeholderText('הקלד כאן...')"
       dir="rtl"
       spellcheck="false"
@@ -35,6 +34,7 @@
 
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
+import { useCaretAtEnd } from './useCaretAtEnd'
 import { useUiLanguage } from '../composables/useUiLanguage'
 
 // Typed text is always Hebrew (RTL), but the placeholder is in the UI language:
@@ -51,18 +51,16 @@ const props = defineProps<{
   isHidden?: boolean
 }>()
 
-const emit = defineEmits(['update:modelValue', 'input', 'keydown', 'keyup', 'blur', 'reveal'])
+const emit = defineEmits(['update:modelValue', 'input', 'reveal'])
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+const { onMouseDown } = useCaretAtEnd(inputEl)
 
 function onInput(e: Event) {
   emit('update:modelValue', (e.target as HTMLTextAreaElement).value)
   emit('input', e)
 }
 
-function onKeyDown(e: KeyboardEvent) { emit('keydown', e) }
-function onKeyUp(e: KeyboardEvent)   { emit('keyup', e) }
-function onBlur()                    { emit('blur') }
 
 // ── Focus management ──────────────────────────────────────────────────────────
 const focusInput = async () => {
