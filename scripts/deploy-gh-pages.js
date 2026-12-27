@@ -11,7 +11,8 @@ What this script does:
 4. Copies dist/index.html into a TEMP release file:
    הקלדה עברית.v026.05.20.14.35.html
 5. Creates a GitHub Release (if gh CLI works)
-   - attaches the file
+   - attaches the file (hebrew-typing-tutor-v<version>.html)
+   - the setup-exe.yml workflow then adds the Windows installer
    - marks it as Latest
 6. Deletes ALL temporary files (no leftovers)
 7. Continues even if release creation fails
@@ -60,7 +61,7 @@ function clean(dir) {
 
 /* ---------------- main ---------------- */
 let tmpDir = null
-let tmpReleaseFile = null
+let tmpReleaseDir = null
 
 try {
   console.log('Building project...')
@@ -94,7 +95,9 @@ try {
   const assetName = `הקלדה עברית.${version}.html`
 
   /* ---------------- temp release file ---------------- */
-  tmpReleaseFile = path.join(tmpBase, 'release-asset.html')
+  // GitHub drops Hebrew letters from file names: a plain name, with the Hebrew one as its label.
+  tmpReleaseDir = fs.mkdtempSync(path.join(tmpBase, 'tutor-release-'))
+  const tmpReleaseFile = path.join(tmpReleaseDir, `hebrew-typing-tutor-${tag}.html`)
   fs.copyFileSync(path.join(distDir, 'index.html'), tmpReleaseFile)
 
   /* ---------------- GitHub release ---------------- */
@@ -102,17 +105,11 @@ try {
   exec('gh', [
     'release', 'create',
     tag,
+    // With the file in the same command the release is published only once it is there (setup-exe.yml needs it).
+    `${tmpReleaseFile}#${assetName}`,
     '--title', tag,
     '--notes', 'Auto deploy release',
     '--latest',
-  ])
-
-  console.log('Uploading asset...')
-  exec('gh', [
-    'release', 'upload',
-    tag,
-    `${tmpReleaseFile}#${assetName}`,
-    '--clobber',
   ])
 
   console.log(`Release uploaded successfully as: ${assetName}`)
@@ -121,5 +118,5 @@ try {
   process.exit(1)
 } finally {
   if (tmpDir) clean(tmpDir)
-  if (tmpReleaseFile && fs.existsSync(tmpReleaseFile)) fs.unlinkSync(tmpReleaseFile)
+  if (tmpReleaseDir) clean(tmpReleaseDir)
 }

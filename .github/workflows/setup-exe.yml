@@ -1,0 +1,82 @@
+# The Windows installer (installer/tutor.nsi), next to the one-file html in every release. Runs by itself when
+# `npm run deploy` publishes a release; for an existing one:  gh workflow run setup-exe.yml -f tag=v026.12.27.01.27
+# A change to the installer is only built and tested (artifacts: the setup and screenshots of its window).
+name: Setup exe
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to add the installer to
+        required: true
+  push:
+    branches: [main]
+    paths: [installer/**, .github/workflows/setup-exe.yml]
+permissions:
+  contents: read
+concurrency:
+  group: setup-exe-${{ inputs.tag || github.event.release.tag_name || github.ref }}
+  cancel-in-progress: true
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - name: The release's page (a test build takes the latest release's)
+        run: |
+          gh release download ${TAG:+"$TAG"} --pattern '*.html' --dir page
+          test "$(ls page | wc -l)" -eq 1
+          mv page/*.html page/index.html
+      - name: Build
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          # v026.12.27.01.27 -> 2026.12.27.127 (Windows wants four numbers)
+          IFS=. read -r y m d h min <<< "${tag#v}"
+          version="2$y.$((10#$m)).$((10#$d)).$((10#$h * 100 + 10#$min))"
+          mkdir out
+          makensis -WX -V2 -DVERSION="$version" -DPAGE="$PWD/page/index.html" -DOUT="$PWD/out/hebrew-typing-tutor-setup-$tag.exe" installer/tutor.nsi
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: out
+  test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+          path: out
+      - name: Install, update, remove
+        shell: pwsh
+        run: ./installer/test-setup.ps1 -Setup (Get-Item out/*.exe).FullName -Shots "$env:RUNNER_TEMP\shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: ${{ runner.temp }}/shots
+  publish:
+    needs: test
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+          path: out
+      - run: gh release upload "$TAG" out/*.exe --clobber
