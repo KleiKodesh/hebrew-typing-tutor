@@ -1,0 +1,36 @@
+# The Deploy button: Actions > Deploy > Run workflow. The same as `npm run deploy` on a computer: builds the tutor,
+# updates the website and publishes a release with the one-file html; setup-exe.yml then adds the Windows installer.
+name: Deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: write   # the gh-pages branch and the release
+  pages: write      # the website's rebuild
+  actions: write    # starting setup-exe.yml
+concurrency:
+  group: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TZ: Asia/Jerusalem   # the version is the local time
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Deploy
+        run: |
+          gh auth setup-git
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          npm run deploy
+      # What a workflow pushes or publishes with its own token starts nothing by itself: start both here.
+      - name: Installer
+        run: gh workflow run setup-exe.yml -f tag="$(gh release view --json tagName --jq .tagName)"
+      - name: Website
+        run: gh api -X POST "repos/$GH_REPO/pages/builds"
