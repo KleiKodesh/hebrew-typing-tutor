@@ -4,6 +4,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import fs from 'fs'
 import path from 'path'
 import { inlineStages } from './plugins/inlineStages'
+import { versionNow } from './scripts/version.js'
 import { inlineIntroSlides } from './plugins/inlineIntroSlides'
 
 export default defineConfig(({ command }) => {
@@ -11,6 +12,9 @@ export default defineConfig(({ command }) => {
 
   return {
     base: '/hebrew_immersive_typing_tutor/',
+
+    // The version "Check for updates" compares with; a deploy passes the release's own.
+    define: { __TUTOR_VERSION__: JSON.stringify(process.env.TUTOR_VERSION || versionNow()) },
 
     plugins: [
       vue(),

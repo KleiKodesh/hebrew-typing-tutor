@@ -27,6 +27,7 @@ import { spawnSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { versionNow } from './version.js'
 
 const root = process.cwd()
 const distDir = path.join(root, 'dist')
@@ -64,8 +65,10 @@ let tmpDir = null
 let tmpReleaseDir = null
 
 try {
+  // The page carries the release's version, for its "Check for updates".
+  const version = versionNow()
   console.log('Building project...')
-  exec(npmCmd, [...npmArgs, 'run', 'build'], { cwd: root })
+  exec(npmCmd, [...npmArgs, 'run', 'build'], { cwd: root, env: { ...process.env, TUTOR_VERSION: version } })
   if (!fs.existsSync(distDir)) throw new Error('dist folder not found')
 
   const repoUrl = execOutput('git', ['config', '--get', 'remote.origin.url'], { cwd: root })
@@ -82,15 +85,7 @@ try {
   exec('git', ['push', '--force', 'origin', 'gh-pages'], { cwd: tmpDir })
   console.log('gh-pages deployed')
 
-  /* ---------------- version ---------------- */
-  const now = new Date()
-  const version =
-    String(now.getFullYear()).slice(-3) + '.' +
-    String(now.getMonth() + 1).padStart(2, '0') + '.' +
-    String(now.getDate()).padStart(2, '0') + '.' +
-    String(now.getHours()).padStart(2, '0') + '.' +
-    String(now.getMinutes()).padStart(2, '0')
-
+  /* ---------------- release names ---------------- */
   const tag = 'v' + version
   const assetName = `הקלדה עברית.${version}.html`
 

@@ -8,6 +8,8 @@
           <button class="menu-btn" @click="$emit('progress')">{{ t('ההתקדמות שלי') }}</button>
           <button class="menu-btn" :disabled="!canPractice" @click="$emit('practice')">{{ t('תרגל את הטעויות שלי') }}</button>
           <button class="menu-btn" @click="$emit('intro')">{{ t('מבוא להקלדה עיוורת') }}</button>
+          <!-- The website is always the latest version -->
+          <UpdateCheck v-if="isLocalFile" />
         </div>
       </div>
 
@@ -38,9 +40,11 @@
 </template>
 
 <script setup lang="ts">
+import UpdateCheck from './UpdateCheck.vue'
 import { useUiLanguage } from '../composables/useUiLanguage'
 
 const { t } = useUiLanguage()
+const isLocalFile = location.protocol === 'file:'
 
 export type MenuStage = {
   id: string
