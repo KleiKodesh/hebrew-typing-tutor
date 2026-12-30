@@ -4,7 +4,7 @@
       <div class="session-overlay-icon">⏱</div>
       <div class="session-overlay-title">{{ t('20 דקות הסתיימו') }}</div>
       <div class="session-overlay-body">
-        {{ t('לפי מחקר Baddeley & Longman (1978), שיעור אחד ביום של עד 20 דקות הוא האפקטיבי ביותר.') }}
+        {{ t('לפי מחקר של באדלי ולונגמן (1978), שיעור אחד ביום של עד 20 דקות הוא האפקטיבי ביותר.') }}
         {{ t('עצור כאן. חזור מחר.') }}
       </div>
       <div class="session-overlay-actions">

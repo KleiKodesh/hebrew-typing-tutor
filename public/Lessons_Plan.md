@@ -40,6 +40,10 @@ The app presents these as distinct steps with a visual zone progress bar. The us
 
 Stages 5–6 have no zones (zone_a and zone_b are null). Stage 5 uses recall mode; Stage 6 uses free mode.
 
+Their text is not fixed (Stage 6 lessons 1–2, the common-word drills, excepted): `sentences` in the stage file says how many sentences to take from each set of `src/TypingTutor/sentences.json`, and every start or repeat shows sentences this user has not seen yet, until the set runs out (`sentencePool.ts`). The sentences are plain everyday content suitable for a Haredi user: no verses, no Divine Names, no proverbs.
+
+The Hebrew interface has no English words, researcher and program names included (written in Hebrew letters); the English texts are in `src/locales/curriculum.en.ts`.
+
 ---
 
 ### Decision 2: Stage 2 teaches six top-row letters; ת belongs to Stage 4

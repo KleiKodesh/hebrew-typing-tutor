@@ -1,4 +1,5 @@
 import type { ExerciseZones, Lesson } from './TypingTypes'
+import { lessonSentences } from './sentencePool'
 
 /** The practice lesson's parts are as long as the parts of the regular lessons (counted in items). */
 const PAIRS = 36
@@ -12,7 +13,7 @@ const NOT_WORDS = new Set(['שדגכ'])
 /** Every character of the lesson's exercise, without spaces. */
 export function lessonLetters(lesson: Lesson): string {
   const z = lesson.exercise_zones
-  return [z?.zone_a, z?.zone_b, z?.zone_c, lesson.exercise].join('').replace(/\s/g, '')
+  return [z?.zone_a, z?.zone_b, z?.zone_c, lesson.exercise, ...lessonSentences(lesson)].join('').replace(/\s/g, '')
 }
 
 function shuffled<T>(items: T[]): T[] {
@@ -32,8 +33,10 @@ function shuffled<T>(items: T[]): T[] {
 function practiceWords(lessons: Lesson[], targets: string[], learned: Set<string>): string[] {
   const marks = targets.filter((ch) => !/[א-ת]/.test(ch))
   const words = new Set<string>()
-  for (const { exercise_zones: z } of lessons) {
-    for (const item of `${z?.zone_b ?? ''} ${z?.zone_c ?? ''}`.split(/\s+/)) {
+  for (const lesson of lessons) {
+    const z = lesson.exercise_zones
+    const text = [z?.zone_b ?? '', z?.zone_c ?? '', ...lessonSentences(lesson)].join(' ')
+    for (const item of text.split(/\s+/)) {
       const bare = item.replace(/^[^א-ת]+|[^א-ת]+$/g, '')
       if (!/^[א-ת]{2,}$/.test(bare) || NOT_WORDS.has(bare)) continue
       const word = marks.some((m) => item.includes(m)) ? item : bare

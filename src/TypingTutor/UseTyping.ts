@@ -12,6 +12,7 @@ import { useZoneProgress } from './useZoneProgress'
 import { useLessonNavigation } from './useLessonNavigation'
 import { useTypingInput } from './useTypingInput'
 import { compareTexts } from './compareTexts'
+import { withFreshSentences } from './sentencePool'
 import { buildPracticeZones, lessonLetters } from './practiceLesson'
 import { useUserProfile } from '../composables/useUserProfile'
 import { usePersistence } from '../composables/usePersistence'
@@ -295,9 +296,16 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     zone.resetZoneState(); zone.clearAutoAdvance(); hideTextPeek.value = false
   }
 
+  /** The same lesson from its beginning, with other sentences where it has them. */
+  function startAgain() {
+    currentLesson.value = withFreshSentences(currentLesson.value, userKey)
+    zone.currentZoneIndex.value = 0
+    resetTyping()
+  }
+
   // ── Lesson application ──────────────────────────────────────────────────────
   function applyLesson(lesson: Lesson, restoreZoneIndex?: number) {
-    currentLesson.value = lesson
+    currentLesson.value = withFreshSentences(lesson, userKey)
     exerciseMode.value = lesson.exercise_mode ?? 'copy'
     resetTyping()
     // Restore zone index if provided, otherwise start at zone 0
@@ -346,13 +354,12 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     if (nav.canGoNext.value) nav.goNextLesson()
     else if (nav.canGoNextStage.value) nav.goNextStage()
     // The last lesson of all: ready to be typed again.
-    else { zone.currentZoneIndex.value = 0; resetTyping() }
+    else startAgain()
   }
 
   function dismissSummaryAndStay() {
     showSummary.value = false; summaryData.value = null
-    zone.currentZoneIndex.value = 0
-    resetTyping()
+    startAgain()
     if (isPractice.value) return
     // Reset completion flag so congrats shows again when user completes the lesson again
     const lessonId = currentLesson.value.lesson_id ?? currentLesson.value.title
@@ -370,8 +377,7 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
 
   function restartLesson() {
     session.stopSessionTimer()
-    zone.currentZoneIndex.value = 0
-    resetTyping()
+    startAgain()
     if (isPractice.value) return
     // Reset completion flag so congrats shows again when user completes the lesson again
     const lessonId = currentLesson.value.lesson_id ?? currentLesson.value.title

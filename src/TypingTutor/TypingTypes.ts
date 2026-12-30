@@ -1,3 +1,5 @@
+import type { SentenceSet } from './sentencePool'
+
 export interface ExerciseZones {
   zone_a: string | null
   zone_b: string | null
@@ -14,6 +16,8 @@ export interface Lesson {
   exercise_mode?: ExerciseMode
   session_guidance?: string
   exercise_zones?: ExerciseZones
+  /** Instead of a fixed text: how many sentences to take from each set (sentencePool.ts). */
+  sentences?: Partial<Record<SentenceSet, number>>
   ayin_check?: boolean
 }
 
