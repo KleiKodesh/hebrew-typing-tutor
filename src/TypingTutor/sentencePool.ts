@@ -45,5 +45,5 @@ export function withFreshSentences(lesson: Lesson, userKey: (key: string) => str
   if (!lesson.sentences) return lesson
   const picked = Object.entries(lesson.sentences).flatMap(([set, count]) =>
     takeUnseen(set as SentenceSet, count, userKey(`sentences:${set}`)))
-  return { ...lesson, exercise_zones: { zone_a: null, zone_b: null, zone_c: shuffle(picked).join(' ') } }
+  return { ...lesson, exercise_zones: { zone_a: null, zone_b: null, ...lesson.exercise_zones, zone_c: shuffle(picked).join(' ') } }
 }

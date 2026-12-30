@@ -189,7 +189,7 @@ const lessonCopy: Record<string, { title: string; text: string }> = {
   },
   s5_l12: {
     title: 'Parentheses — add extra information',
-    text: 'Type ( with Shift+9 and ) with Shift+0; both use your right pinky. Because Hebrew is right-to-left, bidirectional display may make the parentheses look reversed.',
+    text: 'Type ( with Shift+9 (right ring finger) and ) with Shift+0 (right pinky). Because Hebrew is right-to-left, bidirectional display may make the parentheses look reversed.',
   },
   s5_l13: {
     title: 'Square brackets and slash — sources and divisions',
@@ -197,7 +197,11 @@ const lessonCopy: Record<string, { title: string; text: string }> = {
   },
   s5_l14: {
     title: 'Stage 5 review challenge — all punctuation',
-    text: 'Practice the longest passage in Stage 5 with all punctuation marks together. Read it once, cover it, then type from memory. Stage 6 focuses on automatic, fluent typing.',
+    text: 'Practice the longest passage in Stage 5 with all punctuation marks together. Read it once, cover it, then type from memory. Stage 6 focuses on automatic, fluent typing. To type numbers too, open the optional lesson on the number row from the main menu.',
+  },
+  s5_l15: {
+    title: 'Numbers — the row above the letters (optional)',
+    text: 'This lesson is optional: you can skip it and go on to Stage 6. Learn the digits above the letters, not the number pad at the side. Left hand: 1 pinky, 2 ring finger, 3 middle finger, 4 and 5 index finger. Right hand: 6 and 7 index finger, 8 middle finger, 9 ring finger, 0 pinky. This row is farther from the home row, so start slowly and bring each finger back to its place.',
   },
   s6_l1: {
     title: 'The 20 most common words — the foundation of Hebrew text',
@@ -304,9 +308,10 @@ const guidanceOverrides: Record<string, string> = {
   s5_l9: "Practice for up to 20 minutes, one lesson a day. Geresh (') is the key to the left of ק on the top row (left ring finger); gershayim (\") is Shift + the key to the right of ף. Keep your eyes on the screen, not your hands.",
   s5_l10: 'Practice for up to 20 minutes, one lesson a day. The hyphen is the key to the right of 0 on the number row (right pinky). Type it without spaces when joining words; add spaces when separating a phrase. Keep your eyes on the screen, not your hands.',
   s5_l11: 'Practice for up to 20 minutes, one lesson a day. Type a colon with Shift + the ף key (right pinky). Leave a space after it. Keep your eyes on the screen, not your hands.',
-  s5_l12: 'Practice for up to 20 minutes, one lesson a day. ( = Shift+9; ) = Shift+0. Both use your right pinky. Keep your eyes on the screen, not your hands.',
+  s5_l12: 'Practice for up to 20 minutes, one lesson a day. ( = Shift+9, right ring finger; ) = Shift+0, right pinky. Keep your eyes on the screen, not your hands.',
   s5_l13: 'Practice for up to 20 minutes, one lesson a day. [ is the key to the right of פ; ] is the key to its right. The slash is the top-left key, to the left of the geresh key (left pinky). Keep your eyes on the screen, not your hands.',
   s5_l14: 'Practice for up to 20 minutes. Read once, cover the text, then type. You have reached full touch typing with punctuation. Keep your eyes on the screen, not your hands.',
+  s5_l15: 'Practice for up to 20 minutes, one lesson a day. After each digit, bring the finger back to the home row. Keep your eyes on the screen, not your hands.',
   s6_l1: 'Practice for up to 20 minutes, one lesson a day. Type at a flowing pace—not too slowly and not too quickly. Keep your eyes on the screen, not your hands.',
   s6_l3: 'Practice for up to 20 minutes, one lesson a day. Slow down if your accuracy drops below 95%. Keep your eyes on the screen, not your hands.',
   s6_l6: 'Practice for up to 20 minutes, one lesson a day. Keep an even pace: do not rush the questions or slow down for the answers. Keep your eyes on the screen, not your hands.',

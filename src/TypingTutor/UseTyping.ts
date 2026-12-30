@@ -224,8 +224,8 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
       const stageId = currentStage.value.stage_id
       markLessonCompletedLocal(stageId, lessonId)
       
-      // Check if all lessons in this stage are completed, if so mark stage as completed
-      const allLessonsInStage = currentStage.value.lessons.map((l) => l.lesson_id ?? l.title)
+      // Check if all lessons in this stage (but optional ones) are completed, if so mark stage as completed
+      const allLessonsInStage = currentStage.value.lessons.filter((l) => !l.optional).map((l) => l.lesson_id ?? l.title)
       const allCompleted = allLessonsInStage.every((id) => isLessonCompletedLocal(stageId, id))
       if (allCompleted) {
         markStageCompleted(stageId)
@@ -251,7 +251,8 @@ export function useTyping(initialLesson: Lesson, userName?: Ref<string>) {
     const target = zone.currentTarget.value
     let html = ''
     for (let i = 0; i < target.length; i++) {
-      const c = target[i] === ' ' ? '\u00a0' : target[i]
+      // The mark keeps numbers in a row in right-to-left order, as in the typing box.
+      const c = target[i] === ' ' ? '\u00a0\u200f' : target[i]
       if (zone.comparison.value) {
         html += i === zone.comparison.value.end ? `<span class="current">${c}</span>` : c
         continue

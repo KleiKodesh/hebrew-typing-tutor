@@ -16,7 +16,9 @@ export interface Lesson {
   exercise_mode?: ExerciseMode
   session_guidance?: string
   exercise_zones?: ExerciseZones
-  /** Instead of a fixed text: how many sentences to take from each set (sentencePool.ts). */
+  /** Not needed to finish the stage, and "next" passes over it: opened from the main menu. */
+  optional?: boolean
+  /** Instead of a fixed last part: how many sentences to take from each set (sentencePool.ts). */
   sentences?: Partial<Record<SentenceSet, number>>
   ayin_check?: boolean
 }

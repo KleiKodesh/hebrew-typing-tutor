@@ -25,7 +25,8 @@ export function useLessonNavigation(
 
   const lessonProgression = computed(() => {
     if (!currentStage.value || currentLessonIndex.value < 0) return ''
-    return `${currentLessonIndex.value + 1}/${currentStage.value.lessons.length}`
+    const required = currentStage.value.lessons.filter((l) => !l.optional).length
+    return `${currentLessonIndex.value + 1}/${Math.max(required, currentLessonIndex.value + 1)}`
   })
 
   const stageProgression = computed(() => {
@@ -40,10 +41,11 @@ export function useLessonNavigation(
 
   const canGoPrev = computed(() => currentLessonIndex.value > 0)
 
-  const canGoNext = computed(
-    () => currentStage.value != null &&
-      currentLessonIndex.value < currentStage.value.lessons.length - 1
+  /** The next lesson of the stage, without the optional ones. */
+  const nextLesson = computed(() =>
+    currentStage.value?.lessons.slice(currentLessonIndex.value + 1).find((l) => !l.optional)
   )
+  const canGoNext = computed(() => nextLesson.value !== undefined)
 
   const canGoPrevStage = computed(() => currentStageIndex.value > 0)
 
@@ -59,10 +61,9 @@ export function useLessonNavigation(
   }
 
   function goNextLesson() {
-    if (!canGoNext.value || !currentStage.value) return
+    if (!nextLesson.value || !currentStage.value) return
     stopSessionTimer()
-    const lesson = currentStage.value.lessons[currentLessonIndex.value + 1]
-    ;(navigateToLesson ?? applyLesson)(lesson, currentStage.value)
+    ;(navigateToLesson ?? applyLesson)(nextLesson.value, currentStage.value)
   }
 
   function goPrevStage() {

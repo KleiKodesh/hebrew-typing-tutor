@@ -16,7 +16,7 @@
         <section v-for="s in stages" :key="s.id" class="menu-stage">
           <div class="menu-stage-title">
             {{ s.title }}
-            <span class="menu-stage-count">{{ s.done }}/{{ s.lessons.length }}</span>
+            <span class="menu-stage-count">{{ s.done }}/{{ s.total }}</span>
           </div>
           <ol class="menu-lessons">
             <li v-for="l in s.lessons" :key="l.id">
@@ -48,8 +48,10 @@ export type MenuStage = {
   id: string
   index: number
   title: string
+  /** Finished lessons and all lessons, without the optional ones. */
   done: number
-  lessons: { id: string; index: number; title: string; done: boolean; current: boolean; accuracy: number; wpm: number }[]
+  total: number
+  lessons: { id: string; index: number; title: string; optional: boolean; done: boolean; current: boolean; accuracy: number; wpm: number }[]
 }
 
 defineProps<{ stages: MenuStage[]; canPractice: boolean }>()

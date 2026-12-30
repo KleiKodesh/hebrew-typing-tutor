@@ -280,7 +280,7 @@ const menuStages = computed<MenuStage[]>(() => {
       const id = lesson.lesson_id ?? lesson.title
       const stats = getLessonStats(id)
       return {
-        id, index: li,
+        id, index: li, optional: lesson.optional ?? false,
         title: lesson.lesson_id
           ? curriculumText(`curriculum.${lesson.lesson_id}.title`, lesson.title)
           : lesson.title,
@@ -291,7 +291,8 @@ const menuStages = computed<MenuStage[]>(() => {
     return {
       id: stage.stage_id, index: si,
       title: curriculumText(`curriculum.${stage.stage_id}.title`, stage.stage_title),
-      done: lessons.filter((l) => l.done).length,
+      done: lessons.filter((l) => l.done && !l.optional).length,
+      total: lessons.filter((l) => !l.optional).length,
       lessons,
     }
   })
